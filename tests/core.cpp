@@ -93,5 +93,6 @@ int main() {
     extern void inputTests(); inputTests();
     extern void preferenceTests(); preferenceTests();
     extern void windowTests(); windowTests();
+    extern void outputTests(); outputTests();
     printf("PASS %d checks\n",checks);
 }

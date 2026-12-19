@@ -1,0 +1,31 @@
+#include <windows.h>
+#include "Version.h"
+#pragma code_page(65001)
+1 RT_MANIFEST "app.manifest"
+1 VERSIONINFO
+FILEVERSION TELEX_VERSION_PARTS
+PRODUCTVERSION TELEX_VERSION_PARTS
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "Cong Vinh Hoang (wDrag)"
+   VALUE "FileDescription", "Telex++ Vietnamese input for Windows"
+   VALUE "FileVersion", TELEX_VERSION
+   VALUE "InternalName", "Telex++"
+   VALUE "OriginalFilename", "Telex++.exe"
+   VALUE "ProductName", "Telex++"
+   VALUE "ProductVersion", TELEX_VERSION
+   VALUE "LegalCopyright", "Telex++ © 2026 Cong Vinh Hoang. OpenKey engine © 2019 Mai Vũ Tuyên. GNU GPL v3."
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END
