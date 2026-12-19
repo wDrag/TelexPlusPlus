@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Cite Telex++ for the Windows application. Credit OpenKey for the original Vietnamese typing engine."
+type: software
+title: "Telex++ for Windows"
+version: "1.4.0"
+date-released: "2026-12-19"
+authors:
+  - family-names: "Hoang"
+    given-names: "Cong Vinh"
+    website: "https://github.com/wDrag"
+repository-code: "https://github.com/wDrag/TelexPlusPlus"
+license: GPL-3.0-only
+abstract: "A native Windows Vietnamese input method with bilingual settings, local shorthand recovery, shortcuts and application exclusions."
+references:
+  - type: software
+    title: "OpenKey"
+    authors:
+      - family-names: "Mai"
+        given-names: "Vũ Tuyên"
+    repository-code: "https://github.com/tuyenvm/OpenKey"
+    commit: "89c2fd3bf258562f2349f89b49d81e2f140c3fc3"
+  - type: software
+    title: "LibreKey (earlier prototype lineage)"
+    authors:
+      - name: "viethoavnm"
+    version: "1.3.0"
+    repository-code: "https://github.com/viethoavnm/LibreKey"
+    commit: "b92b6b22332aa0d9c47b321dbad14687fe58d796"
