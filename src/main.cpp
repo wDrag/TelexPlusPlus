@@ -198,7 +198,7 @@ int run(HINSTANCE instance,bool quiet) {
         if(!quiet && vShowOnStartUp)panel->show(0);
         MSG msg={};
         while(GetMessageW(&msg,nullptr,0,0)>0) {
-            if(IsWindowVisible(panel->hwnd) && IsDialogMessageW(panel->hwnd,&msg))continue;
+            if(IsWindowVisible(panel->hwnd) && (panel->navigate(msg) || IsDialogMessageW(panel->hwnd,&msg)))continue;
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
         status=int(msg.wParam);
@@ -221,10 +221,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int) {
             INITCOMMONCONTROLSEX init={sizeof(init),ICC_WIN95_CLASSES};InitCommonControlsEx(&init);
             Panel probe(settings,[]{});
             if(!probe.create() || IsWindowVisible(probe.hwnd))return 20;
-            auto selection=[&](int id){return SendDlgItemMessageW(probe.hwnd,id,CB_GETCURSEL,0,0);};
-            bool ok=selection(Panel::Mode)==!vLanguage && selection(Panel::Method)==vInputType &&
+            auto selection=[&](int id){return SendMessageW(probe.control(id),CB_GETCURSEL,0,0);};
+            bool ok=(IsDlgButtonChecked(probe.hwnd,Panel::Mode)==BST_CHECKED)==bool(vLanguage) && selection(Panel::Method)==vInputType &&
                     selection(Panel::Encoding)==vCodeTable && selection(Panel::Language)==vDisplayLanguage &&
-                    (size_t)SendDlgItemMessageW(probe.hwnd,Panel::Exclusion,LB_GETCOUNT,0,0)==exclusions.size();
+                    (size_t)SendMessageW(probe.control(Panel::Exclusion),LB_GETCOUNT,0,0)==exclusions.size();
             probe.release();
             return ok?0:21;
         }

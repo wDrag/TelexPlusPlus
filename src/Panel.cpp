@@ -6,10 +6,17 @@
 namespace {
 constexpr wchar_t windowClass[]=L"TelexPlusPlus.Settings";
 const wchar_t *pages[][2]={
-    {L"Bộ gõ",L"Typing"},{L"Phím tắt",L"Shortcuts"},{L"Gõ tắt",L"Macros"},
-    {L"Hệ thống",L"System"},{L"Loại trừ",L"Exclusions"},{L"Chuyển mã",L"Convert"},
-    {L"Thông tin",L"About"}
+    {L"Bộ gõ",L"Typing"},{L"Gõ tắt",L"Macros"},{L"Hệ thống",L"System"},
+    {L"Loại trừ",L"Exclusions"},{L"Thông tin",L"About"}
 };
+// The editor and converter have their own views under the parent tab.
+constexpr int roots[]={0,7,3,4,6};
+int tabIndex(int page){
+    if(page==2)return 1;
+    if(page==5)return 2;
+    for(int i=0;i<5;i++)if(roots[i]==page)return i;
+    return 0;
+}
 int selection(HWND w){return int(SendMessageW(w,CB_GETCURSEL,0,0));}
 void selectItem(HWND w,int n){SendMessageW(w,CB_SETCURSEL,n,0);}
 wstring value(HWND w) {
@@ -32,7 +39,19 @@ LRESULT CALLBACK Panel::route(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     }
     auto self=(Panel*)GetWindowLongPtrW(w,GWLP_USERDATA);
     if(!self)return DefWindowProcW(w,msg,wp,lp);
+    if(w==self->surface && msg==WM_COMMAND)return SendMessageW(self->hwnd,msg,wp,lp);
     if(msg==WM_CLOSE){ShowWindow(w,SW_HIDE);return 0;}
+    if(msg==WM_NOTIFY && lp) {
+        auto event=reinterpret_cast<NMHDR*>(lp);
+        if(event->hwndFrom==self->tabs && event->code==TCN_SELCHANGE && !self->updating) {
+            int tab=TabCtrl_GetCurSel(self->tabs);
+            if(tab>=0 && tab<5)self->changePage(roots[tab]);
+            return 0;
+        }
+    }
+    if(msg==WM_COMMAND && !lp && (LOWORD(wp)==IDOK || LOWORD(wp)==IDCANCEL)){
+        ShowWindow(w,SW_HIDE);return 0;
+    }
     if(msg==WM_COMMAND && !self->updating) {
         auto it=self->fields.find(LOWORD(wp));
         if(it!=self->fields.end() && it->second.window==(HWND)lp &&
@@ -41,52 +60,121 @@ LRESULT CALLBACK Panel::route(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
             return 0;
         }
     }
-    if(msg==WM_CTLCOLORSTATIC){
-        SetTextColor((HDC)wp,RGB(28,48,74));
-        SetBkMode((HDC)wp,TRANSPARENT);
-        return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+    if(msg==WM_CTLCOLORSTATIC || msg==WM_CTLCOLORBTN) {
+        auto it=self->fields.find(GetDlgCtrlID((HWND)lp));
+        if(it!=self->fields.end() && (it->second.page>=0 || it->first==PageBody)) {
+            SetBkMode((HDC)wp,TRANSPARENT);
+            return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+        }
     }
     return DefWindowProcW(w,msg,wp,lp);
 }
-bool Panel::create() {
+bool Panel::create(int testDpi,SIZE testWork) {
     HINSTANCE h=GetModuleHandleW(nullptr);
     WNDCLASSW cls={};cls.lpszClassName=windowClass;cls.hInstance=h;
-    cls.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
+    cls.hbrBackground=GetSysColorBrush(COLOR_BTNFACE);
     cls.lpfnWndProc=route;cls.hCursor=LoadCursor(nullptr,IDC_ARROW);
-    cls.hIcon=LoadIconW(h,MAKEINTRESOURCEW(1));
+    cls.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
     RegisterClassW(&cls);
-    dpi=GetDpiForSystem();
-    DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
-    RECT rect={0,0,px(724),px(500)};
-    AdjustWindowRectExForDpi(&rect,style,FALSE,0,dpi);
-    hwnd=CreateWindowExW(0,windowClass,L"Telex++",style,CW_USEDEFAULT,CW_USEDEFAULT,
-        rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,h,this);
-    if(!hwnd)return false;
-    auto font=[&](int size,int weight){
-        return CreateFontW(-px(size),0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-    };
-    normal=font(15,400);title=font(25,650);
+    cls.lpszClassName=L"TelexPlusPlus.SettingsPage";
+    cls.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
+    RegisterClassW(&cls);
+    const int systemDpi=GetDpiForSystem();
+    dpi=prefs.isolated() && testDpi ? testDpi : systemDpi;
+    RECT work{};
+    SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    if(prefs.isolated() && testWork.cx && testWork.cy)work={0,0,testWork.cx,testWork.cy};
+    const DWORD style=WS_POPUP|WS_CAPTION|WS_SYSMENU;
+    RECT outer{};
+    // Match the native 8pt shell dialog's average character width and height.
+    // On a small work area step down only until the entire frame fits.
+    for(;;) {
+        normal=CreateFontW(-MulDiv(8,dpi,72),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,
+                           0,0,DEFAULT_QUALITY,0,L"MS Shell Dlg 2");
+        if(!normal)return false;
+        HDC dc=GetDC(nullptr);auto old=SelectObject(dc,normal);
+        TEXTMETRICW tm{};SIZE alphabet{};
+        GetTextMetricsW(dc,&tm);
+        GetTextExtentPoint32W(dc,L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",52,&alphabet);
+        SelectObject(dc,old);ReleaseDC(nullptr,dc);
+        unitX=(alphabet.cx/26+1)/2;
+        unitY=tm.tmHeight;
+        outer={0,0,dx(297),dy(261)};
+        AdjustWindowRectExForDpi(&outer,style,FALSE,WS_EX_DLGMODALFRAME,systemDpi);
+        if((outer.right-outer.left<=work.right-work.left && outer.bottom-outer.top<=work.bottom-work.top)
+            || dpi<=96)break;
+        DeleteObject(normal);
+        dpi=std::max(96,dpi-6);
+    }
+    const int width=outer.right-outer.left,height=outer.bottom-outer.top;
+    hwnd=CreateWindowExW(WS_EX_DLGMODALFRAME,windowClass,L"Telex++ " TELEX_VERSION,style,
+        work.left+std::max(0L,(work.right-work.left-width)/2),
+        work.top+std::max(0L,(work.bottom-work.top-height)/2),
+        width,height,nullptr,nullptr,h,this);
+    if(!hwnd){DeleteObject(normal);normal=nullptr;return false;}
     tooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,
         CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,hwnd,nullptr,h,nullptr);
-    SendMessageW(tooltip,TTM_SETMAXTIPWIDTH,0,px(340));
-    setup();refresh();
+    SendMessageW(tooltip,TTM_SETMAXTIPWIDTH,0,dx(240));
+    setup();
+    if(!surface){release();return false;}
+    refresh();
     return true;
 }
 void Panel::release() {
     if(hwnd)DestroyWindow(hwnd);
     hwnd=nullptr;
-    DeleteObject(normal);DeleteObject(title);
+    DeleteObject(normal);normal=nullptr;
+}
+bool Panel::navigate(const MSG& msg){
+    if(msg.message!=WM_KEYDOWN || (msg.hwnd!=hwnd && !IsChild(hwnd,msg.hwnd)))return false;
+    bool reverse=(GetKeyState(VK_SHIFT)&0x8000)!=0;
+    bool ctrl=(GetKeyState(VK_CONTROL)&0x8000)!=0;
+    if(msg.wParam==VK_ESCAPE){
+        if(SendMessageW(msg.hwnd,CB_GETDROPPEDSTATE,0,0)==TRUE)return false;
+        if(page==2 || page==5)changePage(roots[tabIndex(page)]);
+        else ShowWindow(hwnd,SW_HIDE);
+        return true;
+    }
+    if(ctrl && (msg.wParam==VK_TAB || msg.wParam==VK_NEXT || msg.wParam==VK_PRIOR)){
+        const bool back=msg.wParam==VK_PRIOR || (msg.wParam==VK_TAB && reverse);
+        changePage(roots[(tabIndex(page)+(back?4:1))%5]);SetFocus(tabs);
+        return true;
+    }
+    if(msg.wParam!=VK_TAB)return false;
+    // Keep the tab strip before its page in keyboard order even though it
+    // paints behind the page controls in the window stacking order.
+    int n=int(order.size()),pos=int(find(order.begin(),order.end(),msg.hwnd)-order.begin());
+    if(pos==n)pos=reverse?0:n-1;
+    for(int step=0;step<n;++step){
+        pos=(pos+(reverse?n-1:1))%n;
+        HWND item=order[pos];
+        if((GetWindowLongW(item,GWL_STYLE)&WS_TABSTOP) && IsWindowVisible(item) && IsWindowEnabled(item)){
+            SetFocus(item);return true;
+        }
+    }
+    return false;
+}
+void Panel::changePage(int target) {
+    page=target;refresh();
+    if(!prefs.isolated() && IsWindowVisible(hwnd) && !IsWindowVisible(GetFocus()))SetFocus(tabs);
 }
 HWND Panel::add(LPCWSTR kind,LPCWSTR vi,LPCWSTR en,int x,int y,int width,int height,
                 DWORD style,Handler f,int id) {
     if(!id)id=next++;
-    HWND w=CreateWindowExW(0,kind,vi,style|WS_CHILD,px(x),px(y),px(width),px(height),
-                           hwnd,(HMENU)(INT_PTR)id,GetModuleHandleW(nullptr),nullptr);
+    int row=dy(height),top=dy(y);
+    auto type=style&BS_TYPEMASK;
+    if(!_wcsicmp(kind,L"BUTTON") && (type==BS_AUTOCHECKBOX || type==BS_AUTORADIOBUTTON)){
+        int extra=std::max(0,std::min(dy(group==5?13:15),GetSystemMetrics(SM_CXMENUCHECK))-row);
+        top-=extra/2;row+=extra;
+    }
+    HWND w=CreateWindowExW(0,kind,vi,style|WS_CHILD,dx(x),top,dx(width),row,
+                           group<0?hwnd:surface,(HMENU)(INT_PTR)id,GetModuleHandleW(nullptr),nullptr);
     fields[id]={group,w,vi,en,f,{}};
+    if(style&WS_TABSTOP)order.push_back(w);
     SendMessageW(w,WM_SETFONT,(WPARAM)normal,FALSE);
     if(*vi && (style&WS_TABSTOP)) {
         TOOLINFOW t={sizeof(t)};
-        t.hwnd=hwnd;t.uFlags=TTF_IDISHWND|TTF_SUBCLASS;t.uId=(UINT_PTR)w;
+        t.hwnd=GetParent(w);t.uFlags=TTF_IDISHWND|TTF_SUBCLASS;t.uId=(UINT_PTR)w;
         t.lpszText=fields[id].vi.data();
         SendMessageW(tooltip,TTM_ADDTOOLW,0,(LPARAM)&t);
     }
@@ -96,10 +184,10 @@ HWND Panel::label(LPCWSTR vi,LPCWSTR en,int x,int y,int width,int height){
     return add(L"STATIC",vi,en,x,y,width,height,SS_NOPREFIX);
 }
 void Panel::button(LPCWSTR vi,LPCWSTR en,int x,int y,int width,Handler f,int id){
-    add(L"BUTTON",vi,en,x,y,width,31,WS_TABSTOP|BS_PUSHBUTTON,f,id);
+    add(L"BUTTON",vi,en,x,y,width,group<0?20:16,WS_TABSTOP|(id==Close?BS_DEFPUSHBUTTON:BS_PUSHBUTTON),f,id);
 }
 HWND Panel::combo(int x,int y,int width,vector<wstring> choices,Handler f,int id){
-    HWND w=add(L"COMBOBOX",L"",L"",x,y,width,290,WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,f,id);
+    HWND w=add(L"COMBOBOX",L"",L"",x,y,width,112,WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,f,id);
     for(auto &s:choices)SendMessageW(w,CB_ADDSTRING,0,(LPARAM)s.c_str());
     return w;
 }
@@ -108,7 +196,7 @@ void Panel::warning(){
 }
 void Panel::toggle(LPCWSTR vi,LPCWSTR en,int x,int y,int &setting,LPCWSTR key,bool inverted) {
     int id=&setting==&vCheckSpelling?Spelling:next++;
-    auto w=add(L"BUTTON",vi,en,x,y,324,26,BS_AUTOCHECKBOX|WS_TABSTOP,[this,&setting,key]{
+    auto w=add(L"BUTTON",vi,en,x,y,x==7?134:276-x,10,BS_AUTOCHECKBOX|WS_TABSTOP,[this,&setting,key]{
         bool proposed=!setting;
         bool ok=true;
         if(!prefs.isolated() && &setting==&vRunWithWindows)ok=desktop::registration(proposed);
@@ -120,10 +208,12 @@ void Panel::toggle(LPCWSTR vi,LPCWSTR en,int x,int y,int &setting,LPCWSTR key,bo
     fields[id].sync=[w,&setting,inverted]{SendMessageW(w,BM_SETCHECK,(!!setting!=inverted)?BST_CHECKED:BST_UNCHECKED,0);};
 }
 void Panel::hotkey(int y,int &packed,LPCWSTR name) {
+    constexpr int pos[]={64,97,125,158};
+    constexpr int widths[]={32,28,33,34};
     const wchar_t *mods[]={L"Ctrl",L"Alt",L"Win",L"Shift"};
     for(int i=0;i<4;i++){
         int id=next++,bit=256<<i;
-        HWND w=add(L"BUTTON",mods[i],mods[i],24+90*i,y,86,26,BS_AUTOCHECKBOX|WS_TABSTOP,[this,&packed,name,bit]{
+        HWND w=add(L"BUTTON",mods[i],mods[i],pos[i],y,widths[i],10,BS_AUTOCHECKBOX|WS_TABSTOP,[this,&packed,name,bit]{
             if(prefs.number(name,packed^bit))packed^=bit;else warning();
             changed();refresh();
         },id);
@@ -135,7 +225,7 @@ void Panel::hotkey(int y,int &packed,LPCWSTR name) {
         items.emplace_back(1,c);values.push_back(c);
     }
     int id=&packed==&vSwitchKeyStatus?InputHotkey:ConvertHotkey;
-    HWND w=combo(390,y,190,items,[this,&packed,name,id,values]{
+    HWND w=combo(193,y-2,46,items,[this,&packed,name,id,values]{
         int index=selection(fields.at(id).window);
         if(index<0 || index>=int(values.size()))return;
         unsigned k=values[index];
@@ -144,13 +234,13 @@ void Panel::hotkey(int y,int &packed,LPCWSTR name) {
         changed();refresh();
     },id);
     fields[id].sync=[w,&packed,values]{
-        replaceItem(w,0,tr(L"Chỉ phím bổ trợ",L"Modifiers only"));
+        replaceItem(w,0,L"");
         auto it=find(values.begin(),values.end(),unsigned(packed&255));
         selectItem(w,it==values.end()?0:int(it-values.begin()));
     };
 }
 void Panel::encodings(int x,int y,Uint8 &data,LPCWSTR name,int id) {
-    HWND w=combo(x,y,234,{encoding(0),encoding(1),encoding(2),encoding(3),encoding(4)},[this,id,name,&data]{
+    HWND w=combo(x,y,105,{encoding(0),encoding(1),encoding(2),encoding(3),encoding(4)},[this,id,name,&data]{
         int index=selection(fields[id].window);
         if(index>=0 && prefs.number(name,index))data=Uint8(index);
     },id);
@@ -165,14 +255,20 @@ void Panel::refresh(){
             SetWindowTextW(w,text);
             if(GetWindowLongW(w,GWL_STYLE)&WS_TABSTOP){
                 TOOLINFOW t={sizeof(t)};t.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
-                t.hwnd=hwnd;t.uId=(UINT_PTR)w;t.lpszText=text;
+                t.hwnd=GetParent(w);t.uId=(UINT_PTR)w;t.lpszText=text;
                 SendMessageW(tooltip,TTM_UPDATETIPTEXTW,0,(LPARAM)&t);
             }
         }
         if(item.sync)item.sync();
         ShowWindow(w,item.page<0 || item.page==page?SW_SHOWNA:SW_HIDE);
     }
-    for(int i=0;i<7;++i)SendMessageW(fields[30+i].window,BM_SETSTATE,page==i,0);
+    for(int i=0;i<5;i++){
+        TCITEMW item={};item.mask=TCIF_TEXT;
+        item.pszText=const_cast<LPWSTR>(pages[i][vDisplayLanguage?1:0]);
+        TabCtrl_SetItem(tabs,i,&item);
+    }
+    TabCtrl_SetCurSel(tabs,tabIndex(page));
+    SetWindowTextW(hwnd,tr(L"Telex++ " TELEX_VERSION L" - Bộ gõ tiếng Việt",L"Telex++ " TELEX_VERSION L" - Vietnamese input"));
     updating=false;
     InvalidateRect(hwnd,nullptr,TRUE);
 }
@@ -182,6 +278,7 @@ void Panel::show(int target) {
     if(!prefs.isolated()) {
         ShowWindow(hwnd,SW_RESTORE);
         SetForegroundWindow(hwnd);
+        SetFocus(target==2 ? macroName : target==0 ? fields[Method].window : tabs);
     }
 }
 void Panel::conversion(){
@@ -208,131 +305,143 @@ void Panel::exclusionRows(){
 
 #define PREF(id) id,L## #id
 void Panel::setup(){
-    auto heading=label(L"Telex++",L"Telex++",23,12,212,37);
-    SendMessageW(heading,WM_SETFONT,(WPARAM)title,FALSE);
-    label(L"Ngôn ngữ giao diện",L"Display language",367,22,157);
-    auto lang=combo(524,18,176,{L"Tiếng Việt",L"English"},[this]{
-        int n=selection(fields[Language].window);
-        if(n<0 || n>1)return;
-        if(prefs.number(L"vDisplayLanguage",n))vDisplayLanguage=n;else warning();
-        refresh();changed();
-    },Language);
-    fields[Language].sync=[lang]{selectItem(lang,vDisplayLanguage);};
-    for(int i=0;i<7;i++)
-        button(pages[i][0],pages[i][1],22+i*98,63,94,[this,i]{page=i;refresh();},30+i);
-    button(L"Đặt lại tùy chọn",L"Reset options",23,450,157,[this]{resetOptions();});
-    button(L"Thoát Telex++",L"Exit Telex++",414,450,145,[this]{PostQuitMessage(0);});
-    button(L"Đóng",L"Close",572,450,128,[this]{ShowWindow(hwnd,SW_HIDE);});
-    group=0;
-    label(L"Chế độ gõ",L"Input language",24,117,185);
-    label(L"Kiểu gõ",L"Typing method",244,117,183);
-    label(L"Bảng mã",L"Encoding",456,117,205);
-    auto mode=combo(24,141,200,{L"",L""},[this]{
-        vLanguage=selection(fields[Mode].window)==0;
-        prefs.number(L"vLanguage",vLanguage);inputChanged();changed();
-    },Mode);
-    fields[Mode].sync=[mode]{
-        replaceItem(mode,0,tr(L"Tiếng Việt",L"Vietnamese"));
-        replaceItem(mode,1,tr(L"Tiếng Anh",L"English"));
-        selectItem(mode,!vLanguage);
-    };
-    auto methodBox=combo(244,141,192,{method(0),method(1),method(2)},[this]{
+    // Coordinates are dialog units. Keep the commonly used controls in the
+    // same place on every tab, independently of the selected display language.
+    label(L"Kiểu gõ:",L"Method:",14,23,48);
+    auto methodBox=combo(64,20,75,{method(0),method(1),method(2)},[this]{
         vInputType=selection(fields[Method].window);
         prefs.number(L"vInputType",vInputType);changed();
     },Method);
     fields[Method].sync=[methodBox]{selectItem(methodBox,vInputType);};
-    auto codes=combo(456,141,242,{encoding(0),encoding(1),encoding(2),encoding(3),encoding(4)},[this]{
+    label(L"Bảng mã:",L"Encoding:",158,23,35);
+    auto codes=combo(193,20,90,{encoding(0),encoding(1),encoding(2),encoding(3),encoding(4)},[this]{
         vCodeTable=selection(fields[Encoding].window);
         prefs.number(L"vCodeTable",vCodeTable);onTableCodeChange();inputChanged();changed();
     },Encoding);
     fields[Encoding].sync=[codes]{replaceItem(codes,3,encoding(3));selectItem(codes,vCodeTable);};
-    toggle(L"Kiểm tra chính tả",L"Check spelling",24,195,PREF(vCheckSpelling));
-    toggle(L"Khôi phục phím khi sai chính tả",L"Restore mistyped words",24,233,PREF(vRestoreIfWrongSpelling));
-    toggle(L"Đặt dấu kiểu oà, uý",L"Place tones as in oà, uý",24,271,PREF(vUseModernOrthography));
-    toggle(L"Cho phép z, w, j, f ở đầu từ",L"Allow initial z, w, j, f",24,309,PREF(vAllowConsonantZFWJ));
-    toggle(L"Viết hoa đầu câu",L"Capitalize sentences",24,347,PREF(vUpperCaseFirstChar));
-    toggle(L"Đặt dấu tự do",L"Free tone placement",24,385,PREF(vFreeMark));
-    toggle(L"Nhớ chế độ gõ theo ứng dụng",L"Remember input language per app",374,195,PREF(vUseSmartSwitchKey));
-    toggle(L"Nhớ bảng mã theo ứng dụng",L"Remember encoding per app",374,233,PREF(vRememberCode));
-    toggle(L"Gõ nhanh (cc → ch, gg → gi)",L"Quick Telex (cc → ch, gg → gi)",374,271,PREF(vQuickTelex));
-    toggle(L"Gõ nhanh âm đầu (f → ph, j → gi)",L"Short initials (f → ph, j → gi)",374,309,PREF(vQuickStartConsonant));
-    toggle(L"Gõ nhanh âm cuối (g → ng, h → nh)",L"Short endings (g → ng, h → nh)",374,347,PREF(vQuickEndConsonant));
-    toggle(L"Cho phép bố cục bàn phím khác",L"Allow other keyboard layouts",374,385,PREF(vOtherLanguage));
-    group=1;
-    label(L"Chuyển chế độ gõ tiếng Việt và tiếng Anh",L"Switch between Vietnamese and English input",24,121,660);
-    hotkey(154,vSwitchKeyStatus,L"vSwitchKeyStatus");
-    label(L"Chuyển mã nhanh trong bảng tạm",L"Convert clipboard text",24,205,648);
-    hotkey(238,convertToolHotKey,L"convertToolHotKey");
-    auto beep=add(L"BUTTON",L"Báo âm khi chuyển chế độ gõ",L"Beep on input switch",24,300,330,25,BS_AUTOCHECKBOX|WS_TABSTOP,
+    SendMessageW(codes,CB_SETDROPPEDWIDTH,dx(116),0);
+    label(L"Phím chuyển:",L"Switch key:",14,41,49);
+    hotkey(40,vSwitchKeyStatus,L"vSwitchKeyStatus");
+    auto beep=add(L"BUTTON",L"Báo âm",L"Beep",243,40,44,10,BS_AUTOCHECKBOX|WS_TABSTOP,
         [this]{vSwitchKeyStatus^=0x8000;prefs.number(L"vSwitchKeyStatus",vSwitchKeyStatus);changed();},45);
     fields[45].sync=[beep]{SendMessageW(beep,BM_SETCHECK,!!(vSwitchKeyStatus&0x8000),0);};
-    toggle(L"Ctrl tạm tắt kiểm tra chính tả",L"Ctrl skips spelling for one word",24,341,PREF(vTempOffSpelling));
-    toggle(L"Alt tạm tắt bộ gõ",L"Alt pauses typing for one word",373,341,PREF(vTempOffOpenKey));
-    label(L"Không chọn phím nào để tắt phím tắt.",L"Clear all keys to disable a shortcut.",24,392,630);
+    label(L"Chế độ gõ:",L"Input:",14,60,48);
+    for(int i=0;i<2;++i){
+        int id=i?English:Mode;
+        HWND radio=add(L"BUTTON",i?L"Tiếng Anh":L"Tiếng Việt",i?L"English":L"Vietnamese",
+            i?158:64,59,80,10,WS_TABSTOP|BS_AUTORADIOBUTTON|(i?0:WS_GROUP),[this,i]{
+                vLanguage=!i;prefs.number(L"vLanguage",vLanguage);inputChanged();changed();refresh();
+            },id);
+        fields[id].sync=[radio,i]{
+            bool active=vLanguage==!i;
+            SendMessageW(radio,BM_SETCHECK,active,0);
+            auto style=GetWindowLongW(radio,GWL_STYLE);
+            SetWindowLongW(radio,GWL_STYLE,active?style|WS_TABSTOP:style&~WS_TABSTOP);
+        };
+    }
+    add(L"BUTTON",L"Điều khiển",L"Controls",7,7,283,73,WS_GROUP|BS_GROUPBOX);
+    tabs=add(WC_TABCONTROLW,L"",L"",7,89,283,140,WS_GROUP|WS_TABSTOP|TCS_FIXEDWIDTH|WS_CLIPSIBLINGS,{},Tabs);
+    for(int i=0;i<5;++i){
+        TCITEMW item={};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(pages[i][0]);
+        TabCtrl_InsertItem(tabs,i,&item);
+    }
+    RECT bounds{};TabCtrl_GetItemRect(tabs,0,&bounds);
+    int height=int((bounds.bottom-bounds.top)*1.428f);
+    if(!height || height>dy(18))height=dy(16);
+    TabCtrl_SetItemSize(tabs,(dx(283)-12)/5,height);
+    originX=dx(7)+1;originY=dy(89)+height+3;
+    surface=CreateWindowExW(WS_EX_CONTROLPARENT,L"TelexPlusPlus.SettingsPage",L"",WS_CHILD|WS_VISIBLE,
+        originX,originY,dx(283)-5,dy(140)-height-6,hwnd,(HMENU)(INT_PTR)PageBody,GetModuleHandleW(nullptr),this);
+    if(!surface)return;
+    SetWindowPos(surface,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    group=0;
+    toggle(L"Đặt dấu oà, uý (thay vì òa, úy)",L"Place tones as in oà, uý",7,12,PREF(vUseModernOrthography));
+    toggle(L"Sửa lỗi gợi ý (trình duyệt, Excel)",L"Fix browser and Excel suggestions",7,31,PREF(vFixRecommendBrowser));
+    toggle(L"Viết hoa chữ cái đầu câu",L"Capitalize sentences",7,50,PREF(vUpperCaseFirstChar));
+    toggle(L"Nhớ ngôn ngữ theo ứng dụng",L"Remember input per app",7,69,PREF(vUseSmartSwitchKey));
+    toggle(L"Nhớ bảng mã theo ứng dụng",L"Remember encoding per app",7,88,PREF(vRememberCode));
+    toggle(L"Kiểm tra chính tả",L"Check spelling",151,12,PREF(vCheckSpelling));
+    toggle(L"Tự khôi phục phím với từ sai",L"Restore mistyped words",151,31,PREF(vRestoreIfWrongSpelling));
+    toggle(L"Cho phép z, w, j, f ở đầu từ",L"Allow initial z, w, j, f",151,50,PREF(vAllowConsonantZFWJ));
+    toggle(L"Tạm tắt chính tả bằng Ctrl",L"Ctrl skips spelling for one word",151,69,PREF(vTempOffSpelling));
+    toggle(L"Tạm tắt Telex++ bằng Alt",L"Alt pauses input for one word",151,88,PREF(vTempOffOpenKey));
+    group=7;
+    toggle(L"Cho phép gõ tắt",L"Enable macros",7,12,PREF(vUseMacro));
+    toggle(L"Gõ tắt cả khi gõ tiếng Anh",L"Expand macros in English",7,31,PREF(vUseMacroInEnglishMode));
+    toggle(L"Tự viết hoa theo phím tắt",L"Match shortcut case",7,50,PREF(vAutoCapsMacro));
+    button(L"Bảng gõ tắt…",L"Edit macros…",7,70,83,[this]{changePage(2);if(!prefs.isolated())SetFocus(macroName);},EditMacros);
+    toggle(L"Gõ nhanh (cc → ch, gg → gi)",L"Quick Telex (cc → ch, gg → gi)",141,12,PREF(vQuickTelex));
+    toggle(L"Âm đầu (f → ph, j → gi)",L"Short initials (f → ph, j → gi)",141,31,PREF(vQuickStartConsonant));
+    toggle(L"Âm cuối (g → ng, h → nh)",L"Short endings (g → ng, h → nh)",141,50,PREF(vQuickEndConsonant));
     group=2;
-    toggle(L"Bật gõ tắt",L"Enable macros",24,110,PREF(vUseMacro));
-    toggle(L"Gõ tắt cả khi gõ tiếng Anh",L"Expand macros in English",374,110,PREF(vUseMacroInEnglishMode));
-    toggle(L"Viết hoa theo phím tắt",L"Match shortcut case",24,139,PREF(vAutoCapsMacro));
-    label(L"Phím tắt",L"Shortcut",24,177,150);label(L"Nội dung",L"Expansion",188,177,240);
-    macroName=add(L"EDIT",L"",L"",24,200,150,28,WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,{},Name);
-    macroContent=add(L"EDIT",L"",L"",188,200,378,28,WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,{},Content);
-    button(L"Lưu",L"Save",576,198,122,[this]{
+    label(L"Phím tắt",L"Shortcut",7,3,59);label(L"Nội dung",L"Expansion",73,3,133);
+    macroName=add(L"EDIT",L"",L"",7,15,62,15,WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,{},Name);
+    macroContent=add(L"EDIT",L"",L"",73,15,149,15,WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,{},Content);
+    button(L"Lưu",L"Save",226,14,46,[this]{
         auto name=wideStringToUtf8(value(macroName)),text=wideStringToUtf8(value(macroContent));
         if(name.empty() || text.empty() || name.size()>255 || text.size()>65535){warning();return;}
         if(!addMacro(name,text) || !prefs.saveMacros()){warning();return;}
         SetWindowTextW(macroName,L"");SetWindowTextW(macroContent,L"");macroRows();changed();
     });
-    macroList=add(L"LISTBOX",L"",L"",24,239,674,134,WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,[this]{
+    macroList=add(L"LISTBOX",L"",L"",7,34,265,51,WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,[this]{
         size_t row=SendMessageW(macroList,LB_GETCURSEL,0,0);
         if(row<names.size()){
             SetWindowTextW(macroName,utf8ToWideString(names[row]).c_str());
             SetWindowTextW(macroContent,utf8ToWideString(contents[row]).c_str());
         }
     });
-    button(L"Nhập từ tệp…",L"Import…",24,385,146,[this]{
+    button(L"Nhập từ tệp…",L"Import…",7,90,64,[this]{
         desktop::macroFile(hwnd,true);if(!prefs.saveMacros())warning();macroRows();changed();
     });
-    button(L"Xuất ra tệp…",L"Export…",182,385,146,[this]{desktop::macroFile(hwnd,false);});
-    button(L"Xóa mục đã chọn",L"Delete selected",511,385,187,[this]{
+    button(L"Xuất ra tệp…",L"Export…",75,90,59,[this]{desktop::macroFile(hwnd,false);});
+    button(L"Xóa mục đã chọn",L"Delete selected",138,90,81,[this]{
         size_t row=SendMessageW(macroList,LB_GETCURSEL,0,0);
         if(row<names.size() && deleteMacro(names[row])){if(!prefs.saveMacros())warning();macroRows();changed();}
     });
+    button(L"Trở về",L"Back",223,90,49,[this]{changePage(7);});
     macroRows();
     group=3;
-    toggle(L"Khởi động cùng Windows",L"Start with Windows",24,124,PREF(vRunWithWindows));
-    toggle(L"Hiện cài đặt khi khởi động",L"Show settings at startup",24,167,PREF(vShowOnStartUp));
-    toggle(L"Tạo lối tắt trên màn hình",L"Desktop shortcut",24,210,PREF(vCreateDesktopShortcut));
-    toggle(L"Chạy với quyền quản trị khi mở lại",L"Request admin rights on next start",24,253,PREF(vRunAsAdmin));
-    toggle(L"Biểu tượng đơn sắc",L"Monochrome tray icon",24,296,PREF(vUseGrayIcon));
-    toggle(L"Sửa lỗi gợi ý trên trình duyệt và Excel",L"Handle browser and Excel suggestions",374,124,PREF(vFixRecommendBrowser));
-    toggle(L"Hỗ trợ ứng dụng Metro",L"Support Metro apps",374,167,PREF(vSupportMetroApp));
-    toggle(L"Dùng bảng tạm để gửi văn bản",L"Paste output via clipboard",374,210,PREF(vSendKeyStepByStep),true);
-    label(L"Chế độ dán sẽ thay thế nội dung bảng tạm.",L"Paste mode replaces the clipboard contents.",374,249,316,58);
-    label(L"Đổi ngôn ngữ giao diện không làm thay đổi kiểu gõ hay phím tắt.",
-          L"Changing the display language keeps your typing method and shortcuts.",24,375,666,46);
+    toggle(L"Hỗ trợ ứng dụng Metro",L"Support Metro apps",7,8,PREF(vSupportMetroApp));
+    toggle(L"Tạo lối tắt trên màn hình",L"Desktop shortcut",7,25,PREF(vCreateDesktopShortcut));
+    toggle(L"Hiện cài đặt khi khởi động",L"Show settings at startup",7,42,PREF(vShowOnStartUp));
+    toggle(L"Biểu tượng đơn sắc",L"Monochrome tray icon",7,59,PREF(vUseGrayIcon));
+    toggle(L"Khởi động cùng Windows",L"Start with Windows",7,76,PREF(vRunWithWindows));
+    toggle(L"Đặt dấu tự do",L"Free tone placement",145,8,PREF(vFreeMark));
+    toggle(L"Chạy với quyền quản trị",L"Run as admin on next start",145,25,PREF(vRunAsAdmin));
+    toggle(L"Dán qua bảng tạm",L"Paste via clipboard",145,42,PREF(vSendKeyStepByStep),true);
+    label(L"Chế độ dán thay nội dung bảng tạm.",L"Paste replaces clipboard contents.",145,55,131,19);
+    toggle(L"Cho phép bố cục phím khác",L"Allow other keyboard layouts",145,76,PREF(vOtherLanguage));
+    label(L"Giao diện:",L"Display language:",7,96,66);
+    auto lang=combo(75,93,76,{L"Tiếng Việt",L"English"},[this]{
+        int n=selection(fields[Language].window);
+        if(n<0 || n>1)return;
+        if(prefs.number(L"vDisplayLanguage",n))vDisplayLanguage=n;else warning();
+        refresh();changed();
+    },Language);
+    fields[Language].sync=[lang]{selectItem(lang,vDisplayLanguage);};
+    button(L"Chuyển mã và phím tắt…",L"Converter and shortcut…",158,91,114,[this]{changePage(5);},OpenConverter);
     group=4;
-    label(L"Telex++ bỏ qua cả phím gõ và phím tắt trong các ứng dụng này.",
-          L"Telex++ passes typing and shortcuts through to these apps.",24,120,670,45);
-    excludedList=add(L"LISTBOX",L"",L"",24,165,674,187,WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT,{},Exclusion);
-    button(L"Thêm ứng dụng…",L"Add app…",24,375,164,[this]{
+    label(L"Tắt cả bộ gõ và phím tắt Telex++ trong các ứng dụng sau.",L"Skip typing and shortcuts in these apps.",7,6,265);
+    excludedList=add(L"LISTBOX",L"",L"",7,19,264,66,WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT,{},Exclusion);
+    button(L"Thêm ứng dụng…",L"Add app…",7,90,88,[this]{
         auto exe=desktop::chooseApp(hwnd);if(exe.empty())return;
         if(input::excluded(exclusions,exe)){
             MessageBoxW(hwnd,tr(L"Ứng dụng này đã có trong danh sách.",L"This app is already listed."),L"Telex++",MB_OK);return;
         }
         auto list=exclusions;list.push_back(exe);if(!prefs.saveList(list))warning();exclusionRows();changed();
     });
-    button(L"Bỏ mục đã chọn",L"Remove selected",200,375,177,[this]{
+    button(L"Bỏ mục đã chọn",L"Remove selected",99,90,92,[this]{
         auto list=exclusions;
         auto at=SendMessageW(excludedList,LB_GETCURSEL,0,0);
         if(at>=0 && size_t(at)<list.size()){list.erase(list.begin()+at);if(!prefs.saveList(list))warning();exclusionRows();changed();}
     });
     exclusionRows();
     group=5;
-    label(L"Bảng mã nguồn",L"Source encoding",24,122,230);
-    label(L"Bảng mã đích",L"Target encoding",465,122,230);
-    encodings(24,152,convertToolFromCode,L"convertToolFromCode",48);
-    encodings(464,152,convertToolToCode,L"convertToolToCode",49);
-    button(L"Đảo",L"Swap",302,150,116,[this]{
+    label(L"Bảng mã nguồn",L"Source encoding",7,3,111);
+    label(L"Bảng mã đích",L"Target encoding",168,3,110);
+    encodings(7,15,convertToolFromCode,L"convertToolFromCode",48);
+    encodings(167,15,convertToolToCode,L"convertToolToCode",49);
+    button(L"Đảo",L"Swap",116,14,47,[this]{
         swap(convertToolFromCode,convertToolToCode);prefs.number(L"convertToolFromCode",convertToolFromCode);
         prefs.number(L"convertToolToCode",convertToolToCode);refresh();
     });
@@ -346,31 +455,32 @@ void Panel::setup(){
         {L"Không báo khi hoàn tất",L"Skip success message",L"convertToolDontAlertWhenCompleted",&convertToolDontAlertWhenCompleted}
     };
     for(int i=0;i<6;++i){
-        auto w=add(L"BUTTON",flags[i].vi,flags[i].en,24+350*(i%2),210+41*(i/2),320,25,BS_AUTOCHECKBOX|WS_TABSTOP,[this,i]{
+        auto w=add(L"BUTTON",flags[i].vi,flags[i].en,7+137*(i%2),32+13*(i/2),131,10,BS_AUTOCHECKBOX|WS_TABSTOP,[this,i]{
             bool desired=!*flags[i].v;
             if(i<4)for(int j=0;j<4;j++){*flags[j].v=false;prefs.number(flags[j].name,0);}
             *flags[i].v=desired;prefs.number(flags[i].name,desired);refresh();
         },50+i);
         fields[50+i].sync=[w,i]{SendMessageW(w,BM_SETCHECK,*flags[i].v,0);};
     }
-    button(L"Chuyển mã trong bảng tạm",L"Convert clipboard text",24,364,264,[this]{conversion();});
+    label(L"Phím tắt:",L"Shortcut:",7,74,54);
+    hotkey(73,convertToolHotKey,L"convertToolHotKey");
+    button(L"Chuyển mã bảng tạm",L"Convert clipboard",7,91,109,[this]{conversion();});
+    button(L"Trở về",L"Back",211,91,61,[this]{changePage(3);});
     group=6;
-    auto about=label(L"Telex++",L"Telex++",24,119,380,38);
-    SendMessageW(about,WM_SETFONT,(WPARAM)title,FALSE);
-    add(L"STATIC",L"Phiên bản " TELEX_VERSION L" · Windows x64",L"Version " TELEX_VERSION L" · Windows x64",24,164,580,26,SS_NOPREFIX,{},Version);
-    label(L"Giao diện và tích hợp Windows © 2026 Cong Vinh Hoang (wDrag)",
-          L"Windows application and integration © 2026 Cong Vinh Hoang (wDrag)",24,201,671,30);
+    label(L"Telex++ · Bộ gõ tiếng Việt",L"Telex++ · Vietnamese input",7,6,161);
+    add(L"STATIC",L"Phiên bản " TELEX_VERSION L" · x64",L"Version " TELEX_VERSION L" · x64",167,6,105,11,SS_RIGHT|SS_NOPREFIX,{},Version);
+    label(L"Giao diện Windows © 2026 Cong Vinh Hoang (wDrag)",
+          L"Windows application © 2026 Cong Vinh Hoang (wDrag)",7,23,265);
     add(L"STATIC",
-        L"Bộ xử lý tiếng Việt OpenKey © 2019 Mai Vũ Tuyên. Thay đổi ngày 19/12/2026.\nĐược phép phân phối lại theo GNU GPL v3. Không kèm bảo hành.",
-        L"OpenKey typing engine © 2019 Mai Vũ Tuyên. Modified 19 December 2026.\nRedistributable under GNU GPL v3. No warranty.",24,247,670,75,SS_NOPREFIX,{},Info);
-    button(L"github.com/wDrag/TelexPlusPlus",L"github.com/wDrag/TelexPlusPlus",24,334,287,
-        []{openPage(L"https://github.com/wDrag/TelexPlusPlus");});
-    button(L"Giấy phép GPL v3",L"GPL v3 license",324,334,166,
-        []{openPage(L"https://github.com/wDrag/TelexPlusPlus/blob/main/LICENSE");});
-    button(L"Ghi công",L"Credits",503,334,180,
-        []{openPage(L"https://github.com/wDrag/TelexPlusPlus/blob/main/ORIGIN.md");});
-    label(L"Telex++ sử dụng mã nguồn mở của OpenKey.",L"Telex++ uses the open-source OpenKey engine.",24,390,655);
+        L"Bộ xử lý tiếng Việt OpenKey © 2019 Mai Vũ Tuyên.\nThay đổi ngày 19/12/2026. Giao diện cập nhật ngày 20/12/2026.\nPhân phối lại theo GNU GPL v3. Không kèm bảo hành.",
+        L"OpenKey typing engine © 2019 Mai Vũ Tuyên.\nEngine modified 19 Dec 2026. Windows UI updated 20 Dec 2026.\nRedistributable under GNU GPL v3. No warranty.",7,40,265,45,SS_NOPREFIX,{},Info);
+    button(L"Mã nguồn…",L"Source…",7,90,80,[]{openPage(L"https://github.com/wDrag/TelexPlusPlus");});
+    button(L"Giấy phép GPL v3",L"GPL v3 license",94,90,89,[]{openPage(L"https://github.com/wDrag/TelexPlusPlus/blob/main/LICENSE");});
+    button(L"Ghi công",L"Credits",190,90,81,[]{openPage(L"https://github.com/wDrag/TelexPlusPlus/blob/main/ORIGIN.md");});
     group=-1;
+    button(L"Tắt Telex++",L"Exit Telex++",26,234,71,[this]{PostQuitMessage(0);},Exit);
+    button(L"Cài đặt gốc",L"Reset options",113,234,71,[this]{resetOptions();},Reset);
+    button(L"Đóng",L"Close",200,234,71,[this]{ShowWindow(hwnd,SW_HIDE);},Close);
 }
 void Panel::resetOptions(){
     if(MessageBoxW(hwnd,tr(L"Đặt lại tùy chọn gõ? Phím tắt và danh sách loại trừ được giữ nguyên.",
