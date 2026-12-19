@@ -4,6 +4,8 @@
 #include <shlwapi.h>
 #include <commdlg.h>
 #include <fstream>
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 
 namespace desktop {
@@ -171,23 +173,84 @@ HMENU menu() {
     item(Quit,tr(L"Thoát Telex++",L"Exit Telex++"));
     return m;
 }
-HICON icon(wchar_t letter) {
-    HDC screen=GetDC(nullptr),dc=CreateCompatibleDC(screen);
-    HBITMAP image=CreateCompatibleBitmap(screen,32,32), mask=CreateBitmap(32,32,1,1,nullptr);
-    auto old=SelectObject(dc,mask);
-    PatBlt(dc,0,0,32,32,BLACKNESS);
-    SelectObject(dc,image);
-    RECT bounds={0,0,32,32};
-    HBRUSH bg=CreateSolidBrush(vUseGrayIcon?RGB(53,64,78):letter==L'V'?RGB(10,106,108):RGB(36,65,123));
-    FillRect(dc,&bounds,bg);DeleteObject(bg);
-    HFONT font=CreateFontW(-27,0,0,0,700,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
-    auto prior=SelectObject(dc,font);
-    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
-    DrawTextW(dc,&letter,1,&bounds,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-    SelectObject(dc,prior);DeleteObject(font);SelectObject(dc,old);
-    ICONINFO desc={TRUE,0,0,mask,image};
-    auto result=CreateIconIndirect(&desc);
-    DeleteObject(image);DeleteObject(mask);DeleteDC(dc);ReleaseDC(nullptr,screen);
+
+namespace {
+// Work in pixels at the tray's actual scale. The E has straight, snapped
+// stems. The V keeps its two diagonals symmetric about the vertical axis.
+struct ModeGlyph {
+    const int size;
+    const bool english;
+    const float center = size * .5f;
+    const float halfHeight = std::round(size * .31f);
+    const float halfWidth = std::round(size * .19f);
+    const float weight = std::round(size * .125f);
+    const float bar = std::round(size * .12f);
+    const float radius = size * .22f;
+
+    bool inside(float x, float y) const {
+        const float dx = std::max(0.f, std::abs(x) - (center - radius));
+        const float dy = std::max(0.f, std::abs(y) - (center - radius));
+        return dx*dx + dy*dy <= radius*radius;
+    }
+
+    bool white(float x, float y) const {
+        if (std::abs(y) >= halfHeight) return false;
+        if (english) {
+            if (std::abs(x) >= halfWidth) return false;
+            return x < weight - halfWidth || std::abs(y) >= halfHeight - bar ||
+                   (std::abs(y) < bar*.5f && x < halfWidth - weight*.25f);
+        }
+        // Taper to a short flat foot. Keep the notch open at small sizes.
+        const float t = (y / halfHeight + 1.f)*.5f;
+        const float edge = (.30f - .22f*t)*size;
+        const float notch = (.16f - .22f*t)*size;
+        return std::abs(x) < edge && std::abs(x) >= notch;
+    }
+};
+}
+
+HICON icon(wchar_t letter, int size) {
+    if (size <= 0 || size > 256) return nullptr;
+    const ModeGlyph glyph{size, letter == L'E'};
+    const COLORREF color = vUseGrayIcon ? RGB(53,64,78) :
+                           glyph.english ? RGB(36,65,123) : RGB(10,106,108);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
+    const int stride = ((size + 15) / 16) * 2;
+    vector<BYTE> maskBits(stride * size);
+    void* bits = nullptr;
+    HBITMAP image = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!image) return nullptr;
+    auto pixels = static_cast<DWORD*>(bits);
+    constexpr int samples = 8, total = samples*samples;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            int fill = 0, ink = 0;
+            for (int j = 0; j < samples; ++j) {
+                const float sy = y - glyph.center + (j + .5f)/samples;
+                for (int i = 0; i < samples; ++i) {
+                    const float sx = x - glyph.center + (i + .5f)/samples;
+                    if (!glyph.inside(sx, sy)) continue;
+                    ++fill;
+                    ink += glyph.white(sx, sy);
+                }
+            }
+            // CreateIconIndirect takes straight BGRA. Windows applies alpha
+            // when drawing the HICON, so keep the edge colour at full strength.
+            auto channel = [=](DWORD value) {
+                return fill ? (value*(fill-ink) + 255*ink + fill/2) / fill : 0;
+            };
+            const DWORD alpha = (255*fill + total/2) / total;
+            pixels[y*size+x] = alpha<<24 | channel(GetRValue(color))<<16 |
+                               channel(GetGValue(color))<<8 | channel(GetBValue(color));
+            if (!fill) maskBits[y*stride+x/8] |= BYTE(0x80 >> (x%8));
+        }
+    }
+    HBITMAP mask = CreateBitmap(size, size, 1, 1, maskBits.data());
+    ICONINFO desc{TRUE, 0, 0, mask, image};
+    HICON result = mask ? CreateIconIndirect(&desc) : nullptr;
+    if (mask) DeleteObject(mask);
+    DeleteObject(image);
     return result;
 }
 }

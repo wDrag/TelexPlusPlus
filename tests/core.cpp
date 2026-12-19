@@ -117,5 +117,6 @@ int main() {
     extern void preferenceTests(); preferenceTests();
     extern void windowTests(); windowTests();
     extern void outputTests(); outputTests();
+    extern void iconTests(); iconTests();
     printf("PASS %d checks\n",checks);
 }

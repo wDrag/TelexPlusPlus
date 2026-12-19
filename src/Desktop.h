@@ -14,7 +14,7 @@ namespace desktop {
     void macroFile(HWND window,bool load);
     wstring chooseApp(HWND window);
     wstring binding(int packed);
-    HICON icon(wchar_t letter);
+    HICON icon(wchar_t letter, int size = GetSystemMetrics(SM_CXSMICON));
     HMENU menu();
     wstring status();
     enum Id { Settings=5000, Toggle, Spell, Smart, MacrosEnabled, Macros, Codes,
