@@ -90,5 +90,6 @@ int main() {
     CHECK(spell(L"ddvta\b")==L"đvt");
     CHECK(spell(L"ddk\bdvt")==L"ddvt");
     CHECK(spell(L"ddk\b\baw")==L"ă");
+    extern void inputTests(); inputTests();
     printf("PASS %d checks\n",checks);
 }
