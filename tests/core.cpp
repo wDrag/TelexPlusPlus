@@ -90,6 +90,29 @@ int main() {
     CHECK(spell(L"ddvta\b")==L"đvt");
     CHECK(spell(L"ddk\bdvt")==L"ddvt");
     CHECK(spell(L"ddk\b\baw")==L"ă");
+    for(auto line:vector<pair<wstring,wstring>>{
+        {L"hoaf",L"hòa"},{L"tieesng",L"tiếng"},{L"Vieetj",L"Việt"},
+        {L"tieengs",L"tiếng"},{L"nguwowif",L"người"},
+        {L"nguowif",L"người"},{L"thuowng",L"thương"},{L"nghieeng",L"nghiêng"},
+        {L"ddoofng",L"đồng"},{L"ddur",L"đủ"},{L"ddos",L"đó"},
+        {L"ddof",L"đò"},{L"ddax",L"đã"},{L"ddij",L"đị"},{L"ddas",L"đá"},
+        {L"hoom",L"hôm"},{L"Vinh",L"Vinh"},{L"xin",L"xin"},{L"chaof",L"chào"},
+        {L"beens",L"bến"},{L"truwowngf",L"trường"},{L"boook",L"book"},
+        {L"asqddd",L"asqdd"},{L"cooong",L"coong"},{L"ddd\b",L"d"},
+        {L"ddcc\b",L"đc"},{L"dDk\bDvt",L"dDvt"},{L"ddk\baws",L"đắ"},
+        {L"ddas\bk",L"đk"},{L"ddaa\bvt",L"đvt"}
+    }) {
+        auto actual=spell(line.first);
+        if(actual!=line.second)fprintf(stderr,"FAIL synthetic %s got %s\n",wideStringToUtf8(line.first).c_str(),wideStringToUtf8(actual).c_str());
+        CHECK(actual==line.second);
+    }
+    vCheckSpelling=0;CHECK(spell(L"add")==L"ađ");vCheckSpelling=1;
+    vRestoreIfWrongSpelling=0;CHECK(spell(L"ddq")==L"đq");vRestoreIfWrongSpelling=1;
+    vQuickTelex=1;
+    for(auto x:vector<pair<wstring,wstring>>{{L"cc",L"ch"},{L"gg",L"gi"},{L"kk",L"kh"},
+            {L"nn",L"ng"},{L"pp",L"ph"},{L"qq",L"qu"},{L"tt",L"th"}})
+        CHECK(spell(x.first,false)==x.second);
+    vQuickTelex=0;
     extern void inputTests(); inputTests();
     extern void preferenceTests(); preferenceTests();
     extern void windowTests(); windowTests();

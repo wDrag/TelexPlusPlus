@@ -229,7 +229,7 @@ void Panel::setup(){
     label(L"Bảng mã",L"Encoding",456,117,205);
     auto mode=combo(24,141,200,{L"",L""},[this]{
         vLanguage=selection(fields[Mode].window)==0;
-        prefs.number(L"vLanguage",vLanguage);changed();
+        prefs.number(L"vLanguage",vLanguage);inputChanged();changed();
     },Mode);
     fields[Mode].sync=[mode]{
         replaceItem(mode,0,tr(L"Tiếng Việt",L"Vietnamese"));
@@ -243,7 +243,7 @@ void Panel::setup(){
     fields[Method].sync=[methodBox]{selectItem(methodBox,vInputType);};
     auto codes=combo(456,141,242,{encoding(0),encoding(1),encoding(2),encoding(3),encoding(4)},[this]{
         vCodeTable=selection(fields[Encoding].window);
-        prefs.number(L"vCodeTable",vCodeTable);onTableCodeChange();changed();
+        prefs.number(L"vCodeTable",vCodeTable);onTableCodeChange();inputChanged();changed();
     },Encoding);
     fields[Encoding].sync=[codes]{replaceItem(codes,3,encoding(3));selectItem(codes,vCodeTable);};
     toggle(L"Kiểm tra chính tả",L"Check spelling",24,195,PREF(vCheckSpelling));

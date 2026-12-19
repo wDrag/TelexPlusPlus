@@ -183,8 +183,8 @@ int run(HINSTANCE instance,bool quiet) {
     if(!host)return 5;
     taskbarReady=RegisterWindowMessageW(L"TaskbarCreated");
     panel=make_unique<Panel>(settings,[]{
-        typing.reset();remember();paintTray();
-    });
+        typing.reset();paintTray();
+    },remember);
     if(!panel->create())return 6;
     paintTray();
     if(!visibleIcon)return 7;
@@ -216,6 +216,18 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int) {
     bool quiet=args && !wcscmp(args,L"--quiet-reload");
     try {
         settings.load();
+        if(args && !wcscmp(args,L"--check-settings")) {
+            // Read-only installation check. No tray, hooks or settings writes.
+            INITCOMMONCONTROLSEX init={sizeof(init),ICC_WIN95_CLASSES};InitCommonControlsEx(&init);
+            Panel probe(settings,[]{});
+            if(!probe.create() || IsWindowVisible(probe.hwnd))return 20;
+            auto selection=[&](int id){return SendDlgItemMessageW(probe.hwnd,id,CB_GETCURSEL,0,0);};
+            bool ok=selection(Panel::Mode)==!vLanguage && selection(Panel::Method)==vInputType &&
+                    selection(Panel::Encoding)==vCodeTable && selection(Panel::Language)==vDisplayLanguage &&
+                    (size_t)SendDlgItemMessageW(probe.hwnd,Panel::Exclusion,LB_GETCOUNT,0,0)==exclusions.size();
+            probe.release();
+            return ok?0:21;
+        }
         if(vRunAsAdmin && !IsUserAnAdmin()){
             if(quiet)return 9;
             return (INT_PTR)ShellExecuteW(nullptr,L"runas",desktop::executable().c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32?0:10;

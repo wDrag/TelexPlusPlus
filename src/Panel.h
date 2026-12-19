@@ -11,7 +11,7 @@ class Panel {
         Handler click,sync;
     };
     Preferences &prefs;
-    Handler changed;
+    Handler changed, inputChanged;
     map<int,Control> fields;
     HWND tooltip=nullptr,macroName=nullptr,macroContent=nullptr,macroList=nullptr,excludedList=nullptr;
     HFONT normal=nullptr,title=nullptr;
@@ -33,7 +33,7 @@ class Panel {
     void hotkey(int y,int &packed,LPCWSTR name);
     void encodings(int x,int y,Uint8 &value,LPCWSTR name,int id);
 public:
-    explicit Panel(Preferences &p,Handler update):prefs(p),changed(update){}
+    explicit Panel(Preferences &p,Handler update,Handler inputUpdate=[]{}):prefs(p),changed(update),inputChanged(inputUpdate){}
     HWND hwnd=nullptr;
     enum { Language=10, Mode, Method, Encoding, Spelling, Name, Content, Info, Exclusion, Version, InputHotkey, ConvertHotkey };
     bool create();
