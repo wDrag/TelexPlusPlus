@@ -5,7 +5,7 @@
 namespace input {
 bool excluded(const vector<wstring>& names, const wstring& exe) {
     return any_of(names.begin(), names.end(), [&](const wstring &n) {
-        return !n.empty() && _wcsicmp(n.c_str(),exe.c_str())==0;
+        return !n.empty() && CompareStringOrdinal(n.c_str(),-1,exe.c_str(),-1,TRUE)==CSTR_EQUAL;
     });
 }
 bool chromium(const wstring &exe) {

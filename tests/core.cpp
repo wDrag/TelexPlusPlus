@@ -118,5 +118,6 @@ int main() {
     extern void windowTests(); windowTests();
     extern void outputTests(); outputTests();
     extern void iconTests(); iconTests();
+    extern void dropTests(); dropTests();
     printf("PASS %d checks\n",checks);
 }

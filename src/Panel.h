@@ -26,6 +26,10 @@ class Panel {
     void warning();
     void macroRows();
     void exclusionRows();
+    wstring statusVi,statusEn;
+    void drop(HDROP files);
+    void addApps(const vector<wstring>& paths,unsigned skipped,bool limited=false);
+    void updateHint();
     void resetOptions();
     int dx(int x) const {return MulDiv(x,unitX,4);}
     int dy(int y) const {return MulDiv(y,unitY,8);}

@@ -1,5 +1,6 @@
 // Telex++ · Cong Vinh Hoang · GPL-3.0-only
 #include "Panel.h"
+#include "AppFile.h"
 #include <algorithm>
 #include <shlwapi.h>
 
@@ -40,6 +41,10 @@ LRESULT CALLBACK Panel::route(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     auto self=(Panel*)GetWindowLongPtrW(w,GWLP_USERDATA);
     if(!self)return DefWindowProcW(w,msg,wp,lp);
     if(w==self->surface && msg==WM_COMMAND)return SendMessageW(self->hwnd,msg,wp,lp);
+    if(msg==WM_DROPFILES) {
+        self->drop(reinterpret_cast<HDROP>(wp));
+        return 0;
+    }
     if(msg==WM_CLOSE){ShowWindow(w,SW_HIDE);return 0;}
     if(msg==WM_NOTIFY && lp) {
         auto event=reinterpret_cast<NMHDR*>(lp);
@@ -116,7 +121,7 @@ bool Panel::create(int testDpi,SIZE testWork) {
         CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,hwnd,nullptr,h,nullptr);
     SendMessageW(tooltip,TTM_SETMAXTIPWIDTH,0,dx(240));
     setup();
-    if(!surface){release();return false;}
+    if(!surface || !tabs || !excludedList){release();return false;}
     refresh();
     return true;
 }
@@ -130,7 +135,8 @@ bool Panel::navigate(const MSG& msg){
     bool reverse=(GetKeyState(VK_SHIFT)&0x8000)!=0;
     bool ctrl=(GetKeyState(VK_CONTROL)&0x8000)!=0;
     if(msg.wParam==VK_ESCAPE){
-        if(SendMessageW(msg.hwnd,CB_GETDROPPEDSTATE,0,0)==TRUE)return false;
+        wchar_t kind[32]={};GetClassNameW(msg.hwnd,kind,32);
+        if(!_wcsicmp(kind,L"ComboBox") && SendMessageW(msg.hwnd,CB_GETDROPPEDSTATE,0,0))return false;
         if(page==2 || page==5)changePage(roots[tabIndex(page)]);
         else ShowWindow(hwnd,SW_HIDE);
         return true;
@@ -164,7 +170,8 @@ HWND Panel::add(LPCWSTR kind,LPCWSTR vi,LPCWSTR en,int x,int y,int width,int hei
     int row=dy(height),top=dy(y);
     auto type=style&BS_TYPEMASK;
     if(!_wcsicmp(kind,L"BUTTON") && (type==BS_AUTOCHECKBOX || type==BS_AUTORADIOBUTTON)){
-        int extra=std::max(0,std::min(dy(group==5?13:15),GetSystemMetrics(SM_CXMENUCHECK))-row);
+        style|=BS_VCENTER;
+        int extra=std::max(0,std::min(dy(16),GetSystemMetrics(SM_CXMENUCHECK))-row);
         top-=extra/2;row+=extra;
     }
     HWND w=CreateWindowExW(0,kind,vi,style|WS_CHILD,dx(x),top,dx(width),row,
@@ -268,6 +275,9 @@ void Panel::refresh(){
         TabCtrl_SetItem(tabs,i,&item);
     }
     TabCtrl_SetCurSel(tabs,tabIndex(page));
+    DragAcceptFiles(surface,page==4);
+    DragAcceptFiles(excludedList,page==4);
+    if(page==4)updateHint();
     SetWindowTextW(hwnd,tr(L"Telex++ " TELEX_VERSION L" - Bộ gõ tiếng Việt",L"Telex++ " TELEX_VERSION L" - Vietnamese input"));
     updating=false;
     InvalidateRect(hwnd,nullptr,TRUE);
@@ -298,9 +308,74 @@ void Panel::macroRows(){
         SendMessageW(macroList,LB_ADDSTRING,0,(LPARAM)row.c_str());
     }
 }
+namespace {
+LRESULT CALLBACK dropList(HWND list,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR) {
+    if(msg==WM_DROPFILES)return SendMessageW(GetParent(list),msg,wp,lp);
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(list,dropList,id);
+    return DefSubclassProc(list,msg,wp,lp);
+}
+}
+void Panel::drop(HDROP files) {
+    struct EndDrop {HDROP handle; ~EndDrop(){DragFinish(handle);}} cleanup{files};
+    if(page!=4)return;
+    const UINT count=DragQueryFileW(files,0xffffffff,nullptr,0);
+    vector<wstring> paths;
+    constexpr UINT limit=256;
+    for(UINT i=0;i<std::min(count,limit);++i){
+        UINT n=DragQueryFileW(files,i,nullptr,0);
+        if(!n || n>32767)continue;
+        wstring path(n+1,L'\0');
+        if(DragQueryFileW(files,i,path.data(),n+1)==n) {
+            path.resize(n); paths.push_back(std::move(path));
+        }
+    }
+    addApps(paths,std::min(count,limit)-UINT(paths.size()),count>limit);
+}
+void Panel::addApps(const vector<wstring>& paths,unsigned skipped,bool limited) {
+    auto updated=exclusions;
+    unsigned added=0,duplicates=0;
+    for(auto &path:paths) {
+        auto exe=appfile::name(path);
+        if(exe.empty())++skipped;
+        else if(input::excluded(updated,exe))++duplicates;
+        else {updated.push_back(std::move(exe));++added;}
+    }
+    if(added && !prefs.saveList(updated)){
+        statusVi=L"Không thể lưu danh sách. Chưa thêm ứng dụng nào.";
+        statusEn=L"Could not save exclusions. No apps added.";
+    } else {
+        if(added) {
+            exclusionRows();
+            SendMessageW(excludedList,LB_SETCURSEL,updated.size()-1,0);
+            changed();
+        }
+        statusVi=L"Đã thêm: "+to_wstring(added)+L"   ·   Đã có: "+to_wstring(duplicates);
+        statusEn=L"Added: "+to_wstring(added)+L"   ·   Already listed: "+to_wstring(duplicates);
+        if(limited) {
+            statusVi=L"Đã thêm: "+to_wstring(added)+L"   ·   Chỉ kiểm tra 256 mục đầu.";
+            statusEn=L"Added: "+to_wstring(added)+L"   ·   Only the first 256 were checked.";
+        } else if(skipped || paths.empty()){
+            statusVi+=L"   ·   Không hợp lệ: "+to_wstring(skipped);
+            statusEn+=L"   ·   Invalid or unsupported: "+to_wstring(skipped);
+        }
+    }
+    updateHint();
+}
+void Panel::updateHint(){
+    SetWindowTextW(control(DropStatus),vDisplayLanguage?statusEn.c_str():statusVi.c_str());
+}
 void Panel::exclusionRows(){
     SendMessageW(excludedList,LB_RESETCONTENT,0,0);
-    for(auto &s:exclusions)SendMessageW(excludedList,LB_ADDSTRING,0,(LPARAM)s.c_str());
+    HDC dc=GetDC(excludedList);
+    auto previous=SelectObject(dc,normal);
+    LONG width=0;
+    for(const auto &s:exclusions) {
+        SendMessageW(excludedList,LB_ADDSTRING,0,(LPARAM)s.c_str());
+        SIZE size{};GetTextExtentPoint32W(dc,s.c_str(),int(s.size()),&size);
+        width=std::max(width,size.cx);
+    }
+    SelectObject(dc,previous);ReleaseDC(excludedList,dc);
+    SendMessageW(excludedList,LB_SETHORIZONTALEXTENT,width+dx(5),0);
 }
 
 #define PREF(id) id,L## #id
@@ -341,6 +416,7 @@ void Panel::setup(){
     }
     add(L"BUTTON",L"Điều khiển",L"Controls",7,7,283,73,WS_GROUP|BS_GROUPBOX);
     tabs=add(WC_TABCONTROLW,L"",L"",7,89,283,140,WS_GROUP|WS_TABSTOP|TCS_FIXEDWIDTH|WS_CLIPSIBLINGS,{},Tabs);
+    if(!tabs)return;
     for(int i=0;i<5;++i){
         TCITEMW item={};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(pages[i][0]);
         TabCtrl_InsertItem(tabs,i,&item);
@@ -421,20 +497,28 @@ void Panel::setup(){
     fields[Language].sync=[lang]{selectItem(lang,vDisplayLanguage);};
     button(L"Chuyển mã và phím tắt…",L"Converter and shortcut…",158,91,114,[this]{changePage(5);},OpenConverter);
     group=4;
-    label(L"Tắt cả bộ gõ và phím tắt Telex++ trong các ứng dụng sau.",L"Skip typing and shortcuts in these apps.",7,6,265);
-    excludedList=add(L"LISTBOX",L"",L"",7,19,264,66,WS_BORDER|WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT,{},Exclusion);
-    button(L"Thêm ứng dụng…",L"Add app…",7,90,88,[this]{
-        auto exe=desktop::chooseApp(hwnd);if(exe.empty())return;
-        if(input::excluded(exclusions,exe)){
-            MessageBoxW(hwnd,tr(L"Ứng dụng này đã có trong danh sách.",L"This app is already listed."),L"Telex++",MB_OK);return;
-        }
-        auto list=exclusions;list.push_back(exe);if(!prefs.saveList(list))warning();exclusionRows();changed();
-    });
-    button(L"Bỏ mục đã chọn",L"Remove selected",99,90,92,[this]{
+    label(L"Tắt bộ gõ và phím tắt Telex++ trong các ứng dụng sau.",
+          L"Telex++ skips typing and shortcuts in these apps.",7,5,265);
+    excludedList=add(L"LISTBOX",L"",L"",7,18,264,52,
+        WS_BORDER|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL|LBS_NOINTEGRALHEIGHT,{},Exclusion);
+    if(!SetWindowSubclass(excludedList,dropList,1,0)){excludedList=nullptr;return;}
+    label(L"Kéo tệp .exe hoặc lối tắt .lnk trên máy vào đây.",
+          L"Drop local .exe files or .lnk shortcuts here.",7,72,265);
+    add(L"STATIC",L"",L"",7,84,265,10,SS_NOPREFIX|SS_LEFTNOWORDWRAP,{},DropStatus);
+    button(L"Thêm ứng dụng…",L"Add app…",7,96,88,[this]{
+        auto path=desktop::chooseApp(hwnd);
+        if(!path.empty())addApps({path},0);
+    },AddApp);
+    button(L"Bỏ mục đã chọn",L"Remove selected",99,96,92,[this]{
         auto list=exclusions;
         auto at=SendMessageW(excludedList,LB_GETCURSEL,0,0);
-        if(at>=0 && size_t(at)<list.size()){list.erase(list.begin()+at);if(!prefs.saveList(list))warning();exclusionRows();changed();}
-    });
+        if(at>=0 && size_t(at)<list.size()){
+            list.erase(list.begin()+at);
+            if(!prefs.saveList(list)){warning();return;}
+            statusVi.clear();statusEn.clear();updateHint();
+            exclusionRows();changed();
+        }
+    },RemoveApp);
     exclusionRows();
     group=5;
     label(L"Bảng mã nguồn",L"Source encoding",7,3,111);
@@ -455,17 +539,17 @@ void Panel::setup(){
         {L"Không báo khi hoàn tất",L"Skip success message",L"convertToolDontAlertWhenCompleted",&convertToolDontAlertWhenCompleted}
     };
     for(int i=0;i<6;++i){
-        auto w=add(L"BUTTON",flags[i].vi,flags[i].en,7+137*(i%2),32+13*(i/2),131,10,BS_AUTOCHECKBOX|WS_TABSTOP,[this,i]{
+        auto w=add(L"BUTTON",flags[i].vi,flags[i].en,7+137*(i%2),32+16*(i/2),131,10,BS_AUTOCHECKBOX|WS_TABSTOP,[this,i]{
             bool desired=!*flags[i].v;
             if(i<4)for(int j=0;j<4;j++){*flags[j].v=false;prefs.number(flags[j].name,0);}
             *flags[i].v=desired;prefs.number(flags[i].name,desired);refresh();
         },50+i);
         fields[50+i].sync=[w,i]{SendMessageW(w,BM_SETCHECK,*flags[i].v,0);};
     }
-    label(L"Phím tắt:",L"Shortcut:",7,74,54);
-    hotkey(73,convertToolHotKey,L"convertToolHotKey");
-    button(L"Chuyển mã bảng tạm",L"Convert clipboard",7,91,109,[this]{conversion();});
-    button(L"Trở về",L"Back",211,91,61,[this]{changePage(3);});
+    label(L"Phím tắt:",L"Shortcut:",7,81,54);
+    hotkey(80,convertToolHotKey,L"convertToolHotKey");
+    button(L"Chuyển mã bảng tạm",L"Convert clipboard",7,98,109,[this]{conversion();});
+    button(L"Trở về",L"Back",211,98,61,[this]{changePage(3);});
     group=6;
     label(L"Telex++ · Bộ gõ tiếng Việt",L"Telex++ · Vietnamese input",7,6,161);
     add(L"STATIC",L"Phiên bản " TELEX_VERSION L" · x64",L"Version " TELEX_VERSION L" · x64",167,6,105,11,SS_RIGHT|SS_NOPREFIX,{},Version);

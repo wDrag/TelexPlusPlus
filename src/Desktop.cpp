@@ -92,9 +92,9 @@ wstring chooseApp(HWND window) {
     OPENFILENAMEW dialog={sizeof(dialog)};
     dialog.hwndOwner=window;dialog.lpstrFile=path;dialog.nMaxFile=32768;
     dialog.lpstrTitle=tr(L"Chọn ứng dụng cần loại trừ",L"Choose an app to exclude");
-    dialog.lpstrFilter=tr(L"Ứng dụng (*.exe)\0*.exe\0",L"Applications (*.exe)\0*.exe\0");
-    dialog.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR;
-    return GetOpenFileNameW(&dialog)? PathFindFileNameW(path):L"";
+    dialog.lpstrFilter=tr(L"Ứng dụng và lối tắt\0*.exe;*.lnk\0",L"Apps and shortcuts\0*.exe;*.lnk\0");
+    dialog.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_NODEREFERENCELINKS;
+    return GetOpenFileNameW(&dialog)? path:L"";
 }
 void macroFile(HWND window,bool load) {
     wchar_t path[32768]={};
