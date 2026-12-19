@@ -6,7 +6,7 @@
 
 ## 1.4.1 · 20 December 2026
 
-Cong Vinh Hoang centered the white **E** and **V** in the Windows tray and softened the corners. The icons keep their blue, teal and optional grey backgrounds. Typing and shortcuts are unchanged.
+Cong Vinh Hoang centered the white **E** and **V** in the Windows tray and softened the corners. English uses blue and Vietnamese uses orange-red. The optional grey mode stays available. Typing and shortcuts are unchanged.
 
 ## 1.4.0 · 19 December 2026
 

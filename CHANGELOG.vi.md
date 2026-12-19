@@ -6,7 +6,7 @@
 
 ## 1.4.1 · 20/12/2026
 
-Cong Vinh Hoang đã căn giữa hai chữ **E** và **V** màu trắng trên biểu tượng ở khay hệ thống Windows và bo nhẹ các góc. Biểu tượng vẫn giữ nền xanh lam, xanh ngọc và tùy chọn màu xám. Cách gõ và phím tắt không thay đổi.
+Cong Vinh Hoang đã căn giữa hai chữ **E** và **V** màu trắng trên biểu tượng ở khay hệ thống Windows và bo nhẹ các góc. Chế độ gõ tiếng Anh có nền xanh lam, còn chế độ gõ tiếng Việt có nền đỏ cam. Bạn vẫn có thể chọn nền xám cho cả hai. Cách gõ và phím tắt không thay đổi.
 
 ## 1.4.0 · 19/12/2026
 

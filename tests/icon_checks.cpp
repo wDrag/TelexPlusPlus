@@ -10,7 +10,7 @@ namespace {
     fprintf(stderr, "FAIL icon line %d: %s\n", __LINE__, #ok); exit(2); \
 } } while (0)
 
-constexpr DWORD blue=0x24417b, teal=0x0a6a6c, grey=0x35404e;
+constexpr DWORD blue=0x1e63d5, orangeRed=0xd63c06, grey=0x35404e;
 
 vector<DWORD> inspect(HICON icon, int side, DWORD color, wchar_t letter) {
     ICONINFO desc{};
@@ -49,8 +49,10 @@ vector<DWORD> inspect(HICON icon, int side, DWORD color, wchar_t letter) {
         }
         if (letter==L'V') EXPECT(p==pixels[y*side+(side-1-x)]);
         if (letter==L'E') EXPECT(p==pixels[(side-1-y)*side+x]);
-        const int red=(p>>16)&255, bg=color>>16;
-        const double ink=double(red-bg)/(255-bg);
+        // Measure the channel with the strongest contrast against white.
+        const int channel=letter==L'E' ? 16 : 0;
+        const int value=(p>>channel)&255, bg=(color>>channel)&255;
+        const double ink=double(value-bg)/(255-bg);
         EXPECT(ink>=0 && ink<=1);
         area+=ink;
         dx+=ink*(x+.5-side*.5);
@@ -98,7 +100,7 @@ void iconTests() {
     for (int size:{16,20,24,32}) for (int greyMode:{0,1}) {
         vUseGrayIcon=greyMode;
         auto e=inspect(desktop::icon(L'E',size),size,greyMode?grey:blue,L'E');
-        auto v=inspect(desktop::icon(L'V',size),size,greyMode?grey:teal,L'V');
+        auto v=inspect(desktop::icon(L'V',size),size,greyMode?grey:orangeRed,L'V');
         EXPECT(e!=v);
     }
     // Same sequence as the host: replace the handle before releasing it.

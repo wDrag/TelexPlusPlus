@@ -213,7 +213,7 @@ HICON icon(wchar_t letter, int size) {
     if (size <= 0 || size > 256) return nullptr;
     const ModeGlyph glyph{size, letter == L'E'};
     const COLORREF color = vUseGrayIcon ? RGB(53,64,78) :
-                           glyph.english ? RGB(36,65,123) : RGB(10,106,108);
+                           glyph.english ? RGB(30,99,213) : RGB(214,60,6);
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
     const int stride = ((size + 15) / 16) * 2;
