@@ -92,5 +92,6 @@ int main() {
     CHECK(spell(L"ddk\b\baw")==L"ă");
     extern void inputTests(); inputTests();
     extern void preferenceTests(); preferenceTests();
+    extern void windowTests(); windowTests();
     printf("PASS %d checks\n",checks);
 }
