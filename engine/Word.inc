@@ -24,6 +24,36 @@ wstring render(Uint32 code) {
     return wstring(1, packed);
 }
 
+bool adjacent(Uint16 vk, bool upper) {
+    if (!_index || !_stateIndex) return false;
+    Uint32 &tail = TypingWord[_index-1];
+    const Uint32 literal = vk | (upper ? CAPS_MASK : 0u);
+    // Escape the horn with a second W. Keep the case of the original W.
+    if (vk == KEY_W && (tail & STANDALONE_MASK) && Uint16(tail)==KEY_U) {
+        tail = KEY_W | (tail & CAPS_MASK);
+        tempDisableKey = true;
+        return true;
+    }
+    if (vk!=KEY_D && vk!=KEY_E && vk!=KEY_O && vk!=KEY_A) return false;
+    if (Uint16(tail)!=vk || Uint16(KeyStates[_stateIndex-1])!=vk) return false;
+    if (tail & TONE_MASK) {
+        tail &= ~TONE_MASK;
+        KeyStates[_stateIndex-1] = literal;
+        units[_index] = _stateIndex-1;
+        insertKey(vk,upper,false);
+        tempDisableKey = true;
+    } else if (_index>1 && CHR(_index-2)==vk) {
+        units[_index] = _stateIndex;
+        insertState(vk,upper);
+        insertKey(vk,upper,false);
+    } else {
+        insertState(vk,upper);
+        tail = (tail & ~TONEW_MASK) | TONE_MASK;
+        if (!skip && vCheckSpelling) checkSpelling();
+    }
+    return true;
+}
+
 }
 
 void clear() {
@@ -57,23 +87,36 @@ bool append(unsigned key, bool upper, bool literal) {
     hCode = vDoNothing;
     hBPC = hNCC = 0;
     isChanged = isRestoredW = false;
+    if (!literal && vInputType == vTelex && adjacent(vk,upper)) return true;
     insertState(vk,upper);
     if (literal) {
         insertKey(vk,upper,false);
     } else {
         const int spelling = vCheckSpelling;
         if (skip) vCheckSpelling = 0;
-        if (!IS_SPECIALKEY(vk) || tempDisableKey) {
+        if (!IS_SPECIALKEY(vk) || tempDisableKey ||
+            (vInputType==vTelex && _index && CHR(0)==KEY_W && IS_MARK_KEY(vk))) {
             if (vQuickTelex && IS_QUICK_TELEX_KEY(vk)) handleQuickTelex(vk, upper);
             else insertKey(vk,upper);
         } else {
             handleMainKey(vk,upper);
         }
-        if (hCode == vRestore) insertKey(vk,upper);
+        if (hCode == vRestore) {
+            insertKey(vk,upper);
+            if (vInputType==vTelex) {
+                // Commit an explicit tone or vowel escape as the displayed
+                // letters so spelling recovery cannot replay the modifier.
+                _stateIndex = _index;
+                for (Byte pos=0; pos<_index; ++pos) {
+                    units[pos] = pos;
+                    KeyStates[pos] = TypingWord[pos];
+                }
+            }
+        }
         if (!vFreeMark && !IS_KEY_D(vk)) checkGrammar(0);
         vCheckSpelling = spelling;
     }
-    if (_index > oldSize) units[oldSize] = offset;
+    if (_index > oldSize && (hCode!=vRestore || vInputType!=vTelex)) units[oldSize] = offset;
     return true;
 }
 
