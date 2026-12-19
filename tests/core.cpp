@@ -55,5 +55,40 @@ int main() {
         if(c==L'w')result=L"w";
         CHECK(spell(wstring(2,c))==result);
     }
+    int keep=0, restore=0;
+    for(wchar_t a:wstring(L"bcfghjklmnpqrstvxyz")) {
+        if(a==L'y')continue;
+        for(wchar_t b:wstring(L"bcfghjklmnpqrstvwxz")+wchar_t(0)){
+            wstring t(1,a);
+            if(b) t+=b;
+            const auto anchor=[](wchar_t c){return wstring(L"bcghklmnptv").find(c)!=wstring::npos;};
+            const auto possible=[&](wchar_t c){return !c || anchor(c) || c==L'r'||c==L'x'||c==L's';};
+            bool slip=(a==L't' && b==L'r') || (a==L'r' && b==L't') ||
+                      (a==L'c' && b==L'x') || (a==L'x' && b==L'c');
+            bool retain=possible(a)&&possible(b)&&(anchor(a)||anchor(b))&&a!=b&&!slip;
+            if(retain)++keep;else ++restore;
+            for(unsigned mask=0;mask<(1u<<(2+t.size()));++mask){
+                wstring in=L"dd"+t;
+                for(size_t n=0;n<in.size();++n)if(mask&(1u<<n))in[n]=towupper(in[n]);
+                wstring marked=(mask&1?L"Đ":L"đ")+in.substr(2);
+                CHECK(spell(in,false)==marked);
+                CHECK(spell(in)==(retain?marked:in));
+                CHECK(spell(in.substr(0,1)+L"d"+in.substr(1))==in);
+            }
+        }
+    }
+    printf("Grid %d preserved, %d restored\n",keep,restore);
+    for(wstring in:{L"middle",L"address",L"add",L"ddq",L"ddcc",L"ddka",L"ddktv",
+                    L"ddabc",L"ddasq",L"ddvta",L"ddk1",L"window",L"word",L"ddtr"}) {
+        CHECK(spell(in)==in);
+    }
+    CHECK(spell(L"ddc\bt")==L"đt");
+    CHECK(spell(L"ddvt\b\bawng")==L"đăng");
+    CHECK(spell(L"ddaw\bvt")==L"đvt");
+    CHECK(spell(L"ddk\b\bddvt")==L"đvt");
+    CHECK(spell(L"ddk\buwowngf")==L"đường");
+    CHECK(spell(L"ddvta\b")==L"đvt");
+    CHECK(spell(L"ddk\bdvt")==L"ddvt");
+    CHECK(spell(L"ddk\b\baw")==L"ă");
     printf("PASS %d checks\n",checks);
 }

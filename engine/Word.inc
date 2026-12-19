@@ -24,6 +24,28 @@ wstring render(Uint32 code) {
     return wstring(1, packed);
 }
 
+bool initials() {
+    // A stroke must come from the first two keys. Require a one-to-one
+    // alignment of all remaining letters and reject any vowel or modifier.
+    if (vInputType != vTelex || _index < 2 || _index > 3 || _stateIndex != _index+1)
+        return false;
+    if (Uint16(KeyStates[0])!=KEY_D || Uint16(KeyStates[1])!=KEY_D ||
+        TypingWord[0]!=(KeyStates[0] | TONE_MASK)) return false;
+    bool anchored = false;
+    string letters;
+    for (Byte pos=1; pos<_index; ++pos) {
+        Uint32 symbol = TypingWord[pos];
+        if (symbol!=KeyStates[pos+1] || (symbol & ~(CAPS_MASK|CHAR_MASK))) return false;
+        char c = char(symbol);
+        if (strchr("BCGHKLMNPTV",c)) anchored = true;
+        else if (!strchr("RSX",c)) return false;
+        if (!letters.empty() && letters.front()==c) return false;
+        letters += c;
+    }
+    // A neighbouring tone key can be a slip.
+    return anchored && letters!="TR" && letters!="RT" && letters!="XC" && letters!="CX";
+}
+
 bool adjacent(Uint16 vk, bool upper) {
     if (!_index || !_stateIndex) return false;
     Uint32 &tail = TypingWord[_index-1];
@@ -152,7 +174,7 @@ void finish(bool allowMacros) {
     }
     if (skip || !vCheckSpelling || !vRestoreIfWrongSpelling) return;
     checkSpelling(true);
-    if (!tempDisableKey) {
+    if (!tempDisableKey || initials()) {
         tempDisableKey = false;
         return;
     }
