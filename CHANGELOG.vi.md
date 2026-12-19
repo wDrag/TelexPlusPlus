@@ -4,6 +4,10 @@
 
 [Trở về hướng dẫn](README.vi.md)
 
+## 1.4.1 · 20/12/2026
+
+Cong Vinh Hoang đã căn giữa hai chữ **E** và **V** màu trắng trên biểu tượng ở khay hệ thống Windows và bo nhẹ các góc. Biểu tượng vẫn giữ nền xanh lam, xanh ngọc và tùy chọn màu xám. Cách gõ và phím tắt không thay đổi.
+
 ## 1.4.0 · 19/12/2026
 
 Mốc so sánh là [OpenKey tại bản mã nguồn 89c2fd3](https://github.com/tuyenvm/OpenKey/tree/89c2fd3bf258562f2349f89b49d81e2f140c3fc3). Mai Vũ Tuyên cùng các cộng tác viên OpenKey phát triển bộ xử lý gốc. Cong Vinh Hoang viết ứng dụng Windows và thực hiện các thay đổi khi chỉnh sửa văn bản dưới đây.

@@ -4,6 +4,10 @@
 
 [Back to the guide](README.md)
 
+## 1.4.1 · 20 December 2026
+
+Cong Vinh Hoang centered the white **E** and **V** in the Windows tray and softened the corners. The icons keep their blue, teal and optional grey backgrounds. Typing and shortcuts are unchanged.
+
 ## 1.4.0 · 19 December 2026
 
 This comparison uses [OpenKey at 89c2fd3](https://github.com/tuyenvm/OpenKey/tree/89c2fd3bf258562f2349f89b49d81e2f140c3fc3). Mai Vũ Tuyên and the OpenKey contributors wrote the original engine. Cong Vinh Hoang wrote the Windows application and the editing changes described below.

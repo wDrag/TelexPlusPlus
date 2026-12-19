@@ -26,7 +26,7 @@ Gõ tiếng Việt trên Windows. Khi bạn gõ **đk** rồi nhấn phím cách
 
 [Nhật ký thay đổi đầy đủ so với OpenKey](CHANGELOG.vi.md) · [Biên dịch, cài đặt và kiểm thử](docs/Windows.md)
 
-**Telex++ 1.4.0 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 19/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
+**Telex++ 1.4.1 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 20/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
 
 ## Giấy phép và ghi công
 

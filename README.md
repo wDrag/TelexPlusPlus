@@ -26,7 +26,7 @@ Type Vietnamese on Windows. Finish a short form like **đk** with Space and the 
 
 [Full Windows changelog compared with OpenKey](CHANGELOG.md) · [Build, settings and test scope](docs/Windows.md)
 
-**Telex++ 1.4.0 for Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 19 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
+**Telex++ 1.4.1 for Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 20 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
 
 ## License and credits
 

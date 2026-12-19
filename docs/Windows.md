@@ -31,7 +31,7 @@ For full Telex, the spelling fallback checks for two initial d keys followed by 
 
 ## Verification scope
 
-Version 1.4.0 was built on Windows x64. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
+Version 1.4.1 was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
 
 The Windows tests use synthetic key events, inspect output plans without sending them to other programs, and check real hidden settings controls, menus, diacritics and text fit at the test display scale. Preference writes use isolated memory. `Telex++.exe --check-settings` loads saved options into hidden controls without installing hooks or changing preferences.
 
