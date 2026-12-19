@@ -13,10 +13,12 @@ Type Vietnamese on Windows. Finish a short form like **đk** with Space and the 
 ## Get started
 
 1. [Build and test the Windows x64 source](docs/Windows.md). Back up your existing input utility and exit it before opening **Telex++.exe**.
-2. Right-click the tray icon and choose **Cài đặt Telex++…**. Under **Bộ gõ**, select **Tiếng Việt**, **Telex++** and **Unicode**. Leave **Gõ nhanh** off for the examples above.
+2. Right-click the tray icon and choose **Cài đặt Telex++…**. In **Điều khiển**, select **Tiếng Việt**, **Telex++** and **Unicode**. Under **Gõ tắt**, leave **Gõ nhanh** off for the examples above.
 3. Try `ddvt` followed by Space, a punctuation mark or Enter. Use your input shortcut or click the tray icon to switch between Vietnamese and English.
 
-**Display language** is at the top of the settings panel. Choose **Tiếng Việt** or **English** under **Ngôn ngữ giao diện**. The choice is saved separately from your input language and typing method. The interface starts in Vietnamese on an upgrade without a saved display choice.
+Under **Hệ thống → Giao diện** (**System → Display language**), choose **Tiếng Việt** or **English**. The choice is saved separately from your input language and typing method. The interface starts in Vietnamese on an upgrade without a saved display choice.
+
+On **Exclusions**, drop local `.exe` files or their `.lnk` shortcuts. You can also use **Add app…**. Telex++ saves just the executable name and skips typing and shortcuts in matching apps.
 
 ## What changed since OpenKey
 
@@ -26,7 +28,7 @@ Type Vietnamese on Windows. Finish a short form like **đk** with Space and the 
 
 [Full Windows changelog compared with OpenKey](CHANGELOG.md) · [Build, settings and test scope](docs/Windows.md)
 
-**Telex++ 1.4.1 for Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 20 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
+**Telex++ 1.4.2 for Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 20 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
 
 ## License and credits
 

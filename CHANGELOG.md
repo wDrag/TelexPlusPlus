@@ -4,6 +4,10 @@
 
 [Back to the guide](README.md)
 
+## 1.4.2 · 20 December 2026
+
+Cong Vinh Hoang rebuilt the settings window with five native tabs. Typing controls and the input shortcut stay visible. Choose the interface language or open the converter under **System**. The **Exclusions** tab accepts local apps and shortcuts from Explorer and reports additions, duplicates and unsupported files.
+
 ## 1.4.1 · 20 December 2026
 
 Cong Vinh Hoang centered the white **E** and **V** in the Windows tray and softened the corners. English uses blue and Vietnamese uses orange-red. The optional grey mode stays available. Typing and shortcuts are unchanged.

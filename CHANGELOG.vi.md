@@ -4,6 +4,10 @@
 
 [Trở về hướng dẫn](README.vi.md)
 
+## 1.4.2 · 20/12/2026
+
+Cong Vinh Hoang thiết kế lại cửa sổ cài đặt với năm thẻ theo giao diện Windows. Nhóm điều khiển và phím chuyển chế độ luôn hiển thị. Thẻ **Hệ thống** cho phép đổi ngôn ngữ giao diện và mở công cụ chuyển mã. Thẻ **Loại trừ** nhận tệp ứng dụng và lối tắt trên máy từ Explorer, đồng thời báo số mục đã thêm, trùng lặp và không được hỗ trợ.
+
 ## 1.4.1 · 20/12/2026
 
 Cong Vinh Hoang đã căn giữa hai chữ **E** và **V** màu trắng trên biểu tượng ở khay hệ thống Windows và bo nhẹ các góc. Chế độ gõ tiếng Anh có nền xanh lam, còn chế độ gõ tiếng Việt có nền đỏ cam. Bạn vẫn có thể chọn nền xám cho cả hai. Cách gõ và phím tắt không thay đổi.

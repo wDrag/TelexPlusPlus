@@ -13,10 +13,12 @@ Gõ tiếng Việt trên Windows. Khi bạn gõ **đk** rồi nhấn phím cách
 ## Bắt đầu
 
 1. [Biên dịch và kiểm tra mã nguồn trên Windows x64](docs/Windows.md). Sao lưu rồi thoát bộ gõ đang dùng trước khi mở **Telex++.exe**.
-2. Nhấp chuột phải vào biểu tượng ở khay hệ thống, chọn **Cài đặt Telex++…**. Trong thẻ **Bộ gõ**, chọn **Tiếng Việt**, **Telex++** và **Unicode**. Tắt **Gõ nhanh** để thử các ví dụ ở trên.
+2. Nhấp chuột phải vào biểu tượng ở khay hệ thống, chọn **Cài đặt Telex++…**. Trong nhóm **Điều khiển**, chọn **Tiếng Việt**, **Telex++** và **Unicode**. Trong thẻ **Gõ tắt**, tắt **Gõ nhanh** để thử các ví dụ ở trên.
 3. Gõ `ddvt` rồi nhấn phím cách, gõ dấu câu hoặc nhấn Enter. Dùng phím tắt hoặc nhấp vào biểu tượng bộ gõ để chuyển giữa tiếng Việt và tiếng Anh.
 
-**Ngôn ngữ giao diện** nằm ở đầu cửa sổ cài đặt. Chọn **Tiếng Việt** hoặc **English**. Lựa chọn này được lưu riêng, độc lập với chế độ gõ và kiểu gõ. Khi nâng cấp, giao diện vẫn dùng tiếng Việt nếu bạn chưa chọn ngôn ngữ khác.
+Vào **Hệ thống → Giao diện** và chọn **Tiếng Việt** hoặc **English**. Lựa chọn này được lưu riêng, độc lập với chế độ gõ và kiểu gõ. Khi nâng cấp, giao diện vẫn dùng tiếng Việt nếu bạn chưa chọn ngôn ngữ khác.
+
+Trong thẻ **Loại trừ**, kéo thả tệp `.exe` hoặc lối tắt `.lnk` trên máy, hoặc chọn **Thêm ứng dụng…**. Telex++ chỉ lưu tên tệp thực thi và bỏ qua cả phím gõ lẫn phím tắt trong các ứng dụng trùng tên.
 
 ## Những thay đổi chính so với OpenKey
 
@@ -26,7 +28,7 @@ Gõ tiếng Việt trên Windows. Khi bạn gõ **đk** rồi nhấn phím cách
 
 [Nhật ký thay đổi đầy đủ so với OpenKey](CHANGELOG.vi.md) · [Biên dịch, cài đặt và kiểm thử](docs/Windows.md)
 
-**Telex++ 1.4.1 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 20/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
+**Telex++ 1.4.2 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 20/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
 
 ## Giấy phép và ghi công
 

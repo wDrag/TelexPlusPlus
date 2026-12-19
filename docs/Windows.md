@@ -19,7 +19,13 @@ Exit any other input utility before starting Telex++. Keep your old directory an
 
 The application reads the existing per-user input settings, numeric method IDs, macro records, per-app choices and exclusion list. The display language is a separate choice. In the absence of that setting, the default is Vietnamese. Windows supplies standard system dialog buttons in the system language.
 
-The **Shortcuts** page supports modifier-only chords and a modifier plus a key. On **Exclusions**, choose an executable file. A saved empty list is respected. A new list starts with `blender.exe`. Exclusion matching uses the filename, so separate copies with the same filename are treated alike.
+The top row of controls sets the method, encoding, shortcut and input language. Leave the key field blank for a modifier-only shortcut. Clear all modifiers and the key to disable it. Press Ctrl+Tab to change tabs. Under **Macros**, open **Edit macros…**. Under **System**, choose the display language or open **Converter and shortcut…**. Escape returns from an editor or hides the settings window.
+
+## App exclusions
+
+Drop one or more local Windows executables or ordinary desktop shortcuts on the **Exclusions** list or the surrounding page. **Add app…** opens the file picker. Select an entry and choose **Remove selected** to resume handling input there. The app saves the list after each change. A saved empty list is respected. A new list starts with `blender.exe`. Exclusion matching uses the filename, so separate copies with the same filename are treated alike.
+
+Telex++ reads a shortcut's stored local path without launching its target. It skips inaccessible or missing files, network paths, redirections, cloud placeholders and shortcuts without a supported local executable target. Up to 256 entries are checked per drop. Windows can prevent dragging from Explorer into an elevated application. Use **Add app…** in that case.
 
 The program normally sends Unicode input directly. Optional paste output replaces the contents of the Windows clipboard. The converter changes clipboard text only on a command or its shortcut.
 
@@ -31,7 +37,9 @@ For full Telex, the spelling fallback checks for two initial d keys followed by 
 
 ## Verification scope
 
-Version 1.4.1 was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
+Version 1.4.2 was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
+
+Settings layout checks cover five display scales from 100% to 200% and a small work area. Drop tests use real Windows file-drop messages with generated files and shortcuts in a test folder. They do not operate Explorer or move the pointer.
 
 The Windows tests use synthetic key events, inspect output plans without sending them to other programs, and check real hidden settings controls, menus, diacritics and text fit at the test display scale. Preference writes use isolated memory. `Telex++.exe --check-settings` loads saved options into hidden controls without installing hooks or changing preferences.
 
