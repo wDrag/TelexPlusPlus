@@ -112,11 +112,14 @@ bool Preferences::saveMacros() {
     getMacroSaveData(bytes);
     return writeValue(L"macroData",REG_BINARY,bytes);
 }
-void Preferences::remember(const wstring &app) {
-    if (app.empty() || (!vUseSmartSwitchKey && !vRememberCode) || input::excluded(exclusions,app)) return;
+bool Preferences::stageChoice(const wstring &app) {
+    if (app.empty() || (!vUseSmartSwitchKey && !vRememberCode) || input::excluded(exclusions,app)) return false;
     auto id=wideStringToUtf8(app);
-    if(id.size()>255)return;
+    if(id.size()>255)return false;
     setAppInputMethodStatus(id,vLanguage | (vCodeTable<<1));
+    return true;
+}
+void Preferences::saveChoices() {
     vector<Byte> bytes;
     getSmartSwitchKeySaveData(bytes);
     if (valid(bytes,false)) writeValue(L"smartSwitchKey",REG_BINARY,bytes);

@@ -22,7 +22,9 @@ public:
     void load();
     bool saveList(const vector<wstring> &list);
     bool saveMacros();
-    void remember(const wstring &app);
+    bool stageChoice(const wstring &app);
+    void saveChoices();
+    void remember(const wstring &app) { if(stageChoice(app))saveChoices(); }
     bool restore(const wstring &app);
     bool isolated() const { return memory; }
 };

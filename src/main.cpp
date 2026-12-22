@@ -1,6 +1,7 @@
 // Telex++ · Native Windows integration · Cong Vinh Hoang · GPL-3.0-only
 #include "Panel.h"
 #include "Output.h"
+#include "Focus.h"
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <memory>
@@ -12,11 +13,14 @@ Preferences settings;
 unique_ptr<Panel> panel;
 input::Context typing;
 HWND host=nullptr, lastWindow=nullptr, lastFocus=nullptr;
-wstring currentApp;
+Focus focus;
+constexpr UINT_PTR SwitchTimer=1;
+constexpr UINT SettleMs=80;
+enum RefreshReason : WPARAM { Restored, Hotkey, HotkeyWithApp };
 HHOOK keyboard=nullptr, mouse=nullptr;
 HWINEVENTHOOK events=nullptr;
 NOTIFYICONDATAW tray={};
-bool skip=true, isMetro=false, isBrowser=false, visibleIcon=false;
+bool visibleIcon=false;
 UINT taskbarReady;
 
 void paintTray() {
@@ -35,7 +39,7 @@ void refresh(bool updatePanel=true) {
     if(updatePanel && panel && IsWindowVisible(panel->hwnd))panel->refresh();
 }
 void remember(){
-    if(!currentApp.empty())settings.remember(currentApp);
+    settings.remember(focus.application());
 }
 void toggleInput() {
     vLanguage=!vLanguage;
@@ -46,28 +50,43 @@ void toggleInput() {
 }
 void track(HWND target) {
     if(target==lastWindow)return;
-    typing.reset();lastFocus=nullptr;lastWindow=target;
-    skip=true;
+    focus.interrupt(typing);lastFocus=nullptr;lastWindow=target;
     DWORD pid=0;
     if(!target || !GetWindowThreadProcessId(target,&pid) || pid==GetCurrentProcessId())return;
-    currentApp.clear();
     auto process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
     if(!process)return;
     wchar_t file[32768];DWORD length=ARRAYSIZE(file);
     auto ok=QueryFullProcessImageNameW(process,0,file,&length);
     CloseHandle(process);
     if(!ok)return;
-    currentApp=PathFindFileNameW(file);
-    if(input::excluded(exclusions,currentApp))return;
-    skip=false;
-    isBrowser=input::chromium(currentApp);
     wchar_t cls[128]={};
     GetClassNameW(target,cls,128);
-    isMetro=!wcscmp(cls,L"ApplicationFrameWindow") || !wcscmp(cls,L"Windows.UI.Core.CoreWindow");
-    if(settings.restore(currentApp))PostMessageW(host,Refresh,0,0);
+    if(focus.enter(target,PathFindFileNameW(file),cls,settings))PostMessageW(host,Refresh,Restored,0);
+}
+
+// A foreground notification can precede Alt-up or name an intermediate preview.
+// Give the shell a short quiet interval, but never delay the next typing key.
+void waitForSwitch() {
+    if(!focus.switching()) {
+        focus.interrupt(typing);
+        lastWindow=lastFocus=nullptr;
+        focus.beginSwitch();
+    }
+    if(!SetTimer(host,SwitchTimer,SettleMs,nullptr)) {
+        KillTimer(host,SwitchTimer);
+        focus.finishSwitch();
+    }
+}
+unsigned settleSwitch() {
+    KillTimer(host,SwitchTimer);
+    unsigned alt=focus.finishSwitch();
+    track(GetForegroundWindow());
+    return alt;
 }
 void CALLBACK foreground(HWINEVENTHOOK,DWORD,HWND w,LONG,LONG,DWORD,DWORD) {
-    if(w==GetForegroundWindow())track(w);
+    if(w!=GetForegroundWindow())return;
+    if(focus.switching())waitForSwitch();
+    else track(w);
 }
 LRESULT CALLBACK mouseEvent(int code,WPARAM event,LPARAM detail) {
     if(code==HC_ACTION && (event==WM_LBUTTONDOWN || event==WM_RBUTTONDOWN || event==WM_MBUTTONDOWN))
@@ -75,13 +94,26 @@ LRESULT CALLBACK mouseEvent(int code,WPARAM event,LPARAM detail) {
     return CallNextHookEx(nullptr,code,event,detail);
 }
 LRESULT CALLBACK keyboardEvent(int code,WPARAM event,LPARAM detail) {
-    auto pass=[&]{return CallNextHookEx(nullptr,code,event,detail);};
-    if(code!=HC_ACTION)return pass();
+    auto next=[&]{return CallNextHookEx(nullptr,code,event,detail);};
+    if(code!=HC_ACTION)return next();
     auto key=reinterpret_cast<KBDLLHOOKSTRUCT*>(detail);
-    if(key->flags&LLKHF_INJECTED)return pass();
+    if(key->flags&LLKHF_INJECTED)return next();
+    const bool down=event==WM_KEYDOWN || event==WM_SYSKEYDOWN;
+    const bool alt=(key->flags&LLKHF_ALTDOWN)!=0;
+    if(focus.deferKey(key->vkCode,down,alt)) {
+        if(!down && (key->vkCode==VK_LMENU || key->vkCode==VK_RMENU || key->vkCode==VK_MENU))
+            waitForSwitch();
+        return next();
+    }
+    const unsigned pendingAlt=focus.switching()?settleSwitch():0;
+    auto pass=[&]{
+        // A configured shortcut that consumes Tab never starts a system switch.
+        if(down && alt && key->vkCode==VK_TAB)waitForSwitch();
+        return next();
+    };
     HWND target=GetForegroundWindow();
     track(target);
-    if(skip)return pass();
+    if(focus.bypass)return pass();
     auto thread=GetWindowThreadProcessId(target,nullptr);
     GUITHREADINFO info={sizeof(info)};
     if(!GetGUIThreadInfo(thread,&info)) {typing.reset();return pass();}
@@ -91,7 +123,9 @@ LRESULT CALLBACK keyboardEvent(int code,WPARAM event,LPARAM detail) {
         wchar_t cls[48]={};GetClassNameW(lastFocus,cls,48);
         if(!_wcsicmp(cls,L"Edit") || StrStrIW(cls,L"RichEdit")) {typing.reset();return pass();}
     }
-    const bool down=event==WM_KEYDOWN || event==WM_SYSKEYDOWN;
+    // Only the internal modifier state is restored, never a system key.
+    if(pendingAlt)typing.handle({pendingAlt,true});
+    if(down && alt && key->vkCode==VK_TAB && !(typing.flags()&input::Alt))return pass();
     auto layout=GetKeyboardLayout(thread);
     bool other=PRIMARYLANGID(LOWORD((UINT_PTR)layout))!=LANG_ENGLISH;
     if(down && key->vkCode>VK_HELP) {
@@ -105,7 +139,10 @@ LRESULT CALLBACK keyboardEvent(int code,WPARAM event,LPARAM detail) {
     auto edit=typing.handle({key->vkCode,down,(GetKeyState(VK_CAPITAL)&1)!=0},false,other);
     if(edit.command==input::Toggle) {
         vLanguage=!vLanguage;
-        PostMessageW(host,Refresh,1,0);
+        // Remember the originating app immediately. Disk I/O stays outside
+        // the hook, even if another window takes focus before Refresh runs.
+        bool staged=settings.stageChoice(focus.application());
+        PostMessageW(host,Refresh,staged?HotkeyWithApp:Hotkey,vLanguage);
         return edit.consume?1:pass();
     }
     if(edit.command==input::Convert) {
@@ -113,7 +150,7 @@ LRESULT CALLBACK keyboardEvent(int code,WPARAM event,LPARAM detail) {
         return edit.consume?1:pass();
     }
     if(!edit.consume)return pass();
-    if(output::send(edit,target,host,key->vkCode,isBrowser,isMetro,(typing.flags()&input::Shift)!=0))return 1;
+    if(output::send(edit,target,host,key->vkCode,focus.browser,focus.metro,(typing.flags()&input::Shift)!=0))return 1;
     typing.reset();return pass();
 }
 
@@ -151,8 +188,16 @@ LRESULT CALLBACK hostProc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         }
         return 0;
     }
+    if(msg==WM_TIMER && wp==SwitchTimer) {
+        if(focus.switching() && !(GetAsyncKeyState(VK_MENU)&0x8000))settleSwitch();
+        return 0;
+    }
     if(msg==Refresh){
-        if(wp){settings.number(L"vLanguage",vLanguage);remember();if(vSwitchKeyStatus&0x8000)MessageBeep(MB_OK);}
+        if(wp==Hotkey || wp==HotkeyWithApp){
+            settings.number(L"vLanguage",int(lp));
+            if(wp==HotkeyWithApp)settings.saveChoices();
+            if(vSwitchKeyStatus&0x8000)MessageBeep(MB_OK);
+        }
         refresh();return 0;
     }
     if(msg==Open){panel->show(0);return 0;}
@@ -203,6 +248,7 @@ int run(HINSTANCE instance,bool quiet) {
         }
         status=int(msg.wParam);
     }
+    if(focus.switching())KillTimer(host,SwitchTimer);
     if(keyboard)UnhookWindowsHookEx(keyboard);
     if(mouse)UnhookWindowsHookEx(mouse);
     if(events)UnhookWinEvent(events);
