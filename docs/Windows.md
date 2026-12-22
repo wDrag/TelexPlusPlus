@@ -21,6 +21,12 @@ The application reads the existing per-user input settings, numeric method IDs, 
 
 The top row of controls sets the method, encoding, shortcut and input language. Leave the key field blank for a modifier-only shortcut. Clear all modifiers and the key to disable it. Press Ctrl+Tab to change tabs. Under **Macros**, open **Edit macros…**. Under **System**, choose the display language or open **Converter and shortcut…**. Escape returns from an editor or hides the settings window.
 
+## Switching windows
+
+Alt+Tab clears the current word so that editing cannot carry into another field. The switcher and its previews do not become the typing destination. Returning to the same window keeps the current mode and encoding. Other windows use the existing per-app choices, so two windows of the same executable share a saved choice.
+
+After Alt is released, the tray can take about 80 ms to reflect a different destination. The first typing key resolves the destination immediately. The checks use synthetic foreground changes, hidden windows and in-memory preferences. They do not operate the desktop switcher.
+
 ## App exclusions
 
 Drop one or more local Windows executables or ordinary desktop shortcuts on the **Exclusions** list or the surrounding page. **Add app…** opens the file picker. Select an entry and choose **Remove selected** to resume handling input there. The app saves the list after each change. A saved empty list is respected. A new list starts with `blender.exe`. Exclusion matching uses the filename, so separate copies with the same filename are treated alike.
@@ -37,7 +43,7 @@ For full Telex, the spelling fallback checks for two initial d keys followed by 
 
 ## Verification scope
 
-Version 1.4.2 was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
+The local 1.4.3 candidate was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
 
 Settings layout checks cover five display scales from 100% to 200% and a small work area. Drop tests use real Windows file-drop messages with generated files and shortcuts in a test folder. They do not operate Explorer or move the pointer.
 

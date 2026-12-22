@@ -28,7 +28,7 @@ Trong thẻ **Loại trừ**, kéo thả tệp `.exe` hoặc lối tắt `.lnk` 
 
 [Nhật ký thay đổi đầy đủ so với OpenKey](CHANGELOG.vi.md) · [Biên dịch, cài đặt và kiểm thử](docs/Windows.md)
 
-**Telex++ 1.4.2 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 20/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
+**Telex++ 1.4.3 cho Windows x64 · bản thử nghiệm nội bộ** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 22/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
 
 ## Giấy phép và ghi công
 

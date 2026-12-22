@@ -4,6 +4,10 @@
 
 [Trở về hướng dẫn](README.vi.md)
 
+## 1.4.3 · Bản thử nghiệm nội bộ · 22/12/2026
+
+Cong Vinh Hoang đã sửa lỗi tự đổi chế độ gõ khi dùng Alt+Tab. Khi bạn hủy thao tác hoặc quay lại cùng cửa sổ, Telex++ giữ nguyên chế độ E hoặc V và bảng mã. Khi bạn chọn cửa sổ khác, Telex++ vẫn áp dụng các tùy chọn ghi nhớ theo ứng dụng mà bạn đã bật. Nếu bạn đổi chế độ bằng phím tắt, Telex++ ghi nhớ lựa chọn cho ứng dụng đang dùng lúc nhấn phím.
+
 ## 1.4.2 · 20/12/2026
 
 Cong Vinh Hoang thiết kế lại cửa sổ cài đặt với năm thẻ theo giao diện Windows. Nhóm điều khiển và phím chuyển chế độ luôn hiển thị. Thẻ **Hệ thống** cho phép đổi ngôn ngữ giao diện và mở công cụ chuyển mã. Thẻ **Loại trừ** nhận tệp ứng dụng và lối tắt trên máy từ Explorer, đồng thời báo số mục đã thêm, trùng lặp và không được hỗ trợ.

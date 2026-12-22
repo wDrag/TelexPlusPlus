@@ -4,6 +4,10 @@
 
 [Back to the guide](README.md)
 
+## 1.4.3 · Local candidate · 22 December 2026
+
+Cong Vinh Hoang fixed a mode change during Alt+Tab. Cancelling the switch or returning to the same window keeps E or V and the current encoding. When you select another window, Telex++ still uses the per-app settings you enabled. A shortcut change stays with the app where you pressed it.
+
 ## 1.4.2 · 20 December 2026
 
 Cong Vinh Hoang rebuilt the settings window with five native tabs. Typing controls and the input shortcut stay visible. Choose the interface language or open the converter under **System**. The **Exclusions** tab accepts local apps and shortcuts from Explorer and reports additions, duplicates and unsupported files.
