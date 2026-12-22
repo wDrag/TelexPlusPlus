@@ -4,7 +4,7 @@
 
 [Back to the guide](README.md)
 
-## 1.4.3 · Local candidate · 22 December 2026
+## 1.4.3 · 22 December 2026 · [#1](https://github.com/wDrag/TelexPlusPlus/issues/1)
 
 Cong Vinh Hoang fixed a mode change during Alt+Tab. Cancelling the switch or returning to the same window keeps E or V and the current encoding. When you select another window, Telex++ still uses the per-app settings you enabled. A shortcut change stays with the app where you pressed it.
 

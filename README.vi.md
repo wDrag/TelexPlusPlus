@@ -12,7 +12,7 @@ Gõ tiếng Việt trên Windows. Khi bạn gõ **đk** rồi nhấn phím cách
 
 ## Bắt đầu
 
-1. [Biên dịch và kiểm tra mã nguồn trên Windows x64](docs/Windows.md). Sao lưu rồi thoát bộ gõ đang dùng trước khi mở **Telex++.exe**.
+1. [Tải gói ZIP cho Windows x64](https://github.com/wDrag/TelexPlusPlus/releases/tag/v1.4.3) hoặc [tự biên dịch mã nguồn](docs/Windows.md). Sao lưu thư mục hiện tại rồi thoát bộ gõ đang dùng. Giải nén toàn bộ gói ZIP vào một thư mục cố định và mở **Telex++.exe**.
 2. Nhấp chuột phải vào biểu tượng ở khay hệ thống, chọn **Cài đặt Telex++…**. Trong nhóm **Điều khiển**, chọn **Tiếng Việt**, **Telex++** và **Unicode**. Trong thẻ **Gõ tắt**, tắt **Gõ nhanh** để thử các ví dụ ở trên.
 3. Gõ `ddvt` rồi nhấn phím cách, gõ dấu câu hoặc nhấn Enter. Dùng phím tắt hoặc nhấp vào biểu tượng bộ gõ để chuyển giữa tiếng Việt và tiếng Anh.
 
@@ -28,7 +28,7 @@ Trong thẻ **Loại trừ**, kéo thả tệp `.exe` hoặc lối tắt `.lnk` 
 
 [Nhật ký thay đổi đầy đủ so với OpenKey](CHANGELOG.vi.md) · [Biên dịch, cài đặt và kiểm thử](docs/Windows.md)
 
-**Telex++ 1.4.3 cho Windows x64 · bản thử nghiệm nội bộ** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 22/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
+**Telex++ 1.4.3 cho Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), ngày 22/12/2026. Kho này cung cấp mã nguồn. Bản dựng Windows đã được kiểm thử bằng dữ liệu mô phỏng và các cửa sổ Windows chạy ẩn.
 
 ## Giấy phép và ghi công
 

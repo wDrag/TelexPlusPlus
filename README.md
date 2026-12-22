@@ -12,7 +12,7 @@ Type Vietnamese on Windows. Finish a short form like **đk** with Space and the 
 
 ## Get started
 
-1. [Build and test the Windows x64 source](docs/Windows.md). Back up your existing input utility and exit it before opening **Telex++.exe**.
+1. [Download the portable Windows x64 ZIP](https://github.com/wDrag/TelexPlusPlus/releases/tag/v1.4.3) or [build from source](docs/Windows.md). Back up your current folder and exit your input utility. Extract the entire ZIP to a permanent folder and open **Telex++.exe**.
 2. Right-click the tray icon and choose **Cài đặt Telex++…**. In **Điều khiển**, select **Tiếng Việt**, **Telex++** and **Unicode**. Under **Gõ tắt**, leave **Gõ nhanh** off for the examples above.
 3. Try `ddvt` followed by Space, a punctuation mark or Enter. Use your input shortcut or click the tray icon to switch between Vietnamese and English.
 
@@ -28,7 +28,7 @@ On **Exclusions**, drop local `.exe` files or their `.lnk` shortcuts. You can al
 
 [Full Windows changelog compared with OpenKey](CHANGELOG.md) · [Build, settings and test scope](docs/Windows.md)
 
-**Telex++ 1.4.3 for Windows x64 · local candidate** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 22 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
+**Telex++ 1.4.3 for Windows x64** · [Cong Vinh Hoang (wDrag)](https://github.com/wDrag), 22 December 2026. This repository distributes source. The Windows application was built and checked using synthetic input and hidden native controls.
 
 ## License and credits
 

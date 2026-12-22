@@ -4,7 +4,7 @@
 
 [Trở về hướng dẫn](README.vi.md)
 
-## 1.4.3 · Bản thử nghiệm nội bộ · 22/12/2026
+## 1.4.3 · 22/12/2026 · [#1](https://github.com/wDrag/TelexPlusPlus/issues/1)
 
 Cong Vinh Hoang đã sửa lỗi tự đổi chế độ gõ khi dùng Alt+Tab. Khi bạn hủy thao tác hoặc quay lại cùng cửa sổ, Telex++ giữ nguyên chế độ E hoặc V và bảng mã. Khi bạn chọn cửa sổ khác, Telex++ vẫn áp dụng các tùy chọn ghi nhớ theo ứng dụng mà bạn đã bật. Nếu bạn đổi chế độ bằng phím tắt, Telex++ ghi nhớ lựa chọn cho ứng dụng đang dùng lúc nhấn phím.
 

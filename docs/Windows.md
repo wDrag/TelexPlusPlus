@@ -43,7 +43,7 @@ For full Telex, the spelling fallback checks for two initial d keys followed by 
 
 ## Verification scope
 
-The local 1.4.3 candidate was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
+Version 1.4.3 was built on Windows x64. The tray tests render both letters in color and grey on light and dark backgrounds at 16, 20, 24 and 32 pixels. They check the visible margins, edge transparency and Windows handle counts across 512 icon switches. The suite includes generated mixed-case inputs, ordinary words, edits, all 32 ASCII punctuation marks, English, alternate methods and cancellation. The 360-pattern initials grid kept 183 and restored 177. These counts describe the rule's coverage.
 
 Settings layout checks cover five display scales from 100% to 200% and a small work area. Drop tests use real Windows file-drop messages with generated files and shortcuts in a test folder. They do not operate Explorer or move the pointer.
 
